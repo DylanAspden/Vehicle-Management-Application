@@ -6,6 +6,7 @@ export default function DashboardScreen() {
   const colorScheme = useColorScheme();
   const currentTheme = colorScheme === "dark" ? theme.dark : theme.light;
 
+  // conditional display: no vehicle selected yet shows allowing them to start the session with a profile before the dashboard is loaded.
   return (
     <View
       style={[

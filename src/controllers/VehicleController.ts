@@ -1,15 +1,20 @@
-import { NewVehicleProfile, VehicleProfile } from "@/models";
+import {
+  MaintenanceTask,
+  NewMaintenanceTask,
+  NewVehicleProfile,
+  VehicleProfile,
+} from "@/models";
 import {
   getAllVehicleProfiles,
-  initDatabase,
+  getMaintenanceTasksByVehicleId,
+  insertMaintenanceTasksBatch,
   insertVehicleProfile,
+  updateVehicleMileage,
 } from "@/database/SQLiteDAL";
+import { ControllerResult, setActiveVehicleId } from "./AppSessionController";
+import defaultTaskPreset from "@/maintenancePresets/defaultMaintenanceTasks.json";
 
-export type ControllerResult<T> =
-  | { ok: true; data: T }
-  | { ok: false; error: string };
-
-// Sanitize and validate raw vehicle profile inputs before hitting SQLiteDAL
+// Sanitize and validate raw vehicle profile inputs from the UI
 function validateAndSanitizeVehicleInput(
   input: NewVehicleProfile,
 ): ControllerResult<NewVehicleProfile> {
@@ -52,38 +57,13 @@ function validateAndSanitizeVehicleInput(
   };
 }
 
-// Action: Ensure the SQLite database is initialized from the controller layer
-export async function ensureVehicleStoreReadyAsync(): Promise<
-  ControllerResult<true>
-> {
-  try {
-    await initDatabase();
-    return { ok: true, data: true };
-  } catch (err) {
-    console.error("Failed to initialize database:", err);
-    return { ok: false, error: "Could not initialize local database." };
-  }
+// Factory helper: map default JSON maintenance preset entries to a specific vehicle_id
+function mapDefaultTasksToVehicle(vehicleId: number): NewMaintenanceTask[] {
+  // TODO: Map defaultTaskPreset tasks into NewMaintenanceTask[] with vehicle_id: vehicleId
+  throw new Error("TODO: implement mapDefaultTasksToVehicle");
 }
 
-// Action: Validate input and insert a new vehicle profile via SQLiteDAL
-export async function createVehicleProfileAsync(
-  input: NewVehicleProfile,
-): Promise<ControllerResult<VehicleProfile>> {
-  const checked = validateAndSanitizeVehicleInput(input);
-  if (!checked.ok) {
-    return checked;
-  }
-
-  try {
-    const created = await insertVehicleProfile(checked.data);
-    return { ok: true, data: created };
-  } catch (err) {
-    console.error("Failed to create vehicle profile:", err);
-    return { ok: false, error: "Failed to save vehicle profile to database." };
-  }
-}
-
-// Action: Fetch all stored vehicle profiles via SQLiteDAL
+// Fetch all stored vehicle profiles for the Vehicles tab list
 export async function listVehicleProfilesAsync(): Promise<
   ControllerResult<VehicleProfile[]>
 > {
@@ -96,41 +76,73 @@ export async function listVehicleProfilesAsync(): Promise<
   }
 }
 
-// Tester function
-export async function inspectDatabaseStateAsync(): Promise<
-  ControllerResult<{
-    foreignKeysEnabled: boolean;
-    tables: string[];
-    vehicleCount: number;
-  }>
-> {
-  try {
-    const db = await initDatabase();
-
-    // Check if foreign key enforcement is active on this connection
-    const fkRow = await db.getFirstAsync<{ foreign_keys: number }>(
-      "PRAGMA foreign_keys;",
-    );
-
-    // Query sqlite_master for all user tables created in the database
-    const tableRows = await db.getAllAsync<{ name: string }>(
-      `SELECT name FROM sqlite_master
-       WHERE type = 'table' AND name NOT LIKE 'sqlite_%'
-       ORDER BY name ASC;`,
-    );
-
-    const vehicles = await getAllVehicleProfiles();
-
-    return {
-      ok: true,
-      data: {
-        foreignKeysEnabled: fkRow?.foreign_keys === 1,
-        tables: tableRows.map((t) => t.name),
-        vehicleCount: vehicles.length,
-      },
-    };
-  } catch (err) {
-    console.error("Failed to inspect SQLite state:", err);
-    return { ok: false, error: "Could not read SQLite diagnostic info." };
+// Validate input, create vehicle profile, seed default tasks, and set active vehicle
+export async function createVehicleProfileAsync(
+  input: NewVehicleProfile,
+): Promise<ControllerResult<VehicleProfile>> {
+  const checked = validateAndSanitizeVehicleInput(input);
+  if (!checked.ok) {
+    return checked;
   }
+
+  try {
+    const created = await insertVehicleProfile(checked.data);
+    // TODO: const seedTasks = mapDefaultTasksToVehicle(created.vehicle_id);
+    // TODO: await insertMaintenanceTasksBatch(seedTasks);
+    // TODO: setActiveVehicleId(created.vehicle_id);
+    return { ok: true, data: created };
+  } catch (err) {
+    console.error("Failed to create vehicle profile:", err);
+    return { ok: false, error: "Failed to save vehicle profile to database." };
+  }
+}
+
+// Set the active vehicle for the Dashboard when the user taps "Select" on a list item
+export function selectActiveVehicleForDashboard(
+  vehicleId: number,
+): ControllerResult<number> {
+  // TODO: Validate positive vehicleId, call setActiveVehicleId(vehicleId), and return { ok: true, data: vehicleId }
+  throw new Error("TODO: implement selectActiveVehicleForDashboard");
+}
+
+// Fetch a single vehicle profile by ID (for the detail/edit screen)
+export async function getVehicleProfileByIdAsync(
+  vehicleId: number,
+): Promise<ControllerResult<VehicleProfile | null>> {
+  // TODO: Fetch matching VehicleProfile by vehicleId via DAL
+  throw new Error("TODO: implement getVehicleProfileByIdAsync");
+}
+
+// Update changed fields on an existing vehicle profile (from the detail/edit screen)
+export async function updateVehicleProfileAsync(
+  vehicleId: number,
+  updates: Partial<NewVehicleProfile>,
+): Promise<ControllerResult<VehicleProfile>> {
+  // TODO: Validate changed fields and update VehicleProfile row in SQLiteDAL
+  throw new Error("TODO: implement updateVehicleProfileAsync");
+}
+
+// Update odometer mileage for a specific vehicle
+export async function updateVehicleMileageAsync(
+  vehicleId: number,
+  currentMileage: number,
+): Promise<ControllerResult<number>> {
+  // TODO: Validate mileage >= 0, call updateVehicleMileage(vehicleId, currentMileage), and return updated mileage
+  throw new Error("TODO: implement updateVehicleMileageAsync");
+}
+
+// Delete a vehicle profile by ID (and clear activeVehicleId if it was active)
+export async function deleteVehicleProfileAsync(
+  vehicleId: number,
+): Promise<ControllerResult<void>> {
+  // TODO: Delete VehicleProfile via SQLiteDAL; if activeVehicleId === vehicleId, clear or fallback active vehicle
+  throw new Error("TODO: implement deleteVehicleProfileAsync");
+}
+
+// Load maintenance tasks linked to a specific vehicle (for detail/edit or task view)
+export async function getVehicleMaintenanceTasksAsync(
+  vehicleId: number,
+): Promise<ControllerResult<MaintenanceTask[]>> {
+  // TODO: Return getMaintenanceTasksByVehicleId(vehicleId) wrapped in ControllerResult
+  throw new Error("TODO: implement getVehicleMaintenanceTasksAsync");
 }
