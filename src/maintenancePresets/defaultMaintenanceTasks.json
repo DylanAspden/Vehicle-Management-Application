@@ -1,0 +1,28 @@
+{
+  "tasks": [
+    {
+      "task_name": "Engine Oil & Filter",
+      "distance_interval": 10000,
+      "time_interval": 12,
+      "priority": 5
+    },
+    {
+      "task_name": "Brake Inspection",
+      "distance_interval": 20000,
+      "time_interval": 24,
+      "priority": 4
+    },
+    {
+      "task_name": "Tyre Rotation & Balance",
+      "distance_interval": 10000,
+      "time_interval": 12,
+      "priority": 3
+    },
+    {
+      "task_name": "Cabin & Engine Air Filters",
+      "distance_interval": 30000,
+      "time_interval": 24,
+      "priority": 2
+    }
+  ]
+}
