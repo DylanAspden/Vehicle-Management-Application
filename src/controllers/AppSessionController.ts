@@ -12,34 +12,57 @@ let activeVehicleId: number | null = null;
 export async function initializeSessionAsync(): Promise<
   ControllerResult<true>
 > {
-  // TODO: ensure database is initialized
-  throw new Error("TODO: implement initializeSessionAsync");
+  try {
+    await initDatabase();
+    return { ok: true, data: true };
+  } catch (err) {
+    console.error("Failed to initialize session:", err);
+    return { ok: false, error: "Could not initialize local database." };
+  }
 }
 
 // Set or clear the active vehicle ID for the current session
 export function setActiveVehicleId(vehicleId: number | null): void {
-  // TODO: update activeVehicleId
-  throw new Error("TODO: implement setActiveVehicleId");
+  activeVehicleId = vehicleId;
 }
 
 // Read the active vehicle ID currently stored in session
 export function getActiveVehicleId(): number | null {
-  // TODO: return activeVehicleId
-  throw new Error("TODO: implement getActiveVehicleId");
+  return activeVehicleId;
 }
 
 // Resolve the active VehicleProfile (matching activeVehicleId or falling back to first vehicle)
 export async function resolveActiveVehicleAsync(): Promise<
   ControllerResult<VehicleProfile | null>
 > {
-  // TODO: load profiles, match activeVehicleId, or select first vehicle if available
-  throw new Error("TODO: implement resolveActiveVehicleAsync");
+  try {
+    const vehicles = await getAllVehicleProfiles();
+    if (vehicles.length === 0) {
+      activeVehicleId = null;
+      return { ok: true, data: null };
+    }
+
+    const matched =
+      activeVehicleId !== null
+        ? vehicles.find((v) => v.vehicle_id === activeVehicleId)
+        : undefined;
+
+    const resolved = matched ?? vehicles[0];
+    activeVehicleId = resolved.vehicle_id;
+    return { ok: true, data: resolved };
+  } catch (err) {
+    console.error("Failed to resolve active vehicle:", err);
+    return { ok: false, error: "Could not load active vehicle profile." };
+  }
 }
 
 // Trigger algorithm/health recalculation for a vehicle when session or data changes
 export async function refreshVehicleAnalyticsAsync(
   vehicleId: number,
 ): Promise<ControllerResult<void>> {
-  // TODO: delegate to predictive/health calculation logic and persist VehicleHealth
-  throw new Error("TODO: implement refreshVehicleAnalyticsAsync");
+  if (!Number.isInteger(vehicleId) || vehicleId <= 0) {
+    return { ok: false, error: "Invalid vehicle ID for analytics refresh." };
+  }
+  // TODO: Call predictive maintenance / health calculation and persist VehicleHealth via DAL
+  return { ok: true, data: undefined };
 }

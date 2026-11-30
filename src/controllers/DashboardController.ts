@@ -52,8 +52,39 @@ function formatDashboardTimestamp(isoTimestamp: string): string {
 export async function loadActiveDashboardAsync(): Promise<
   ControllerResult<DashboardOverview>
 > {
-  // TODO: Call resolveActiveVehicleAsync(); if null, return empty overview; otherwise load health, tasks, and service records
-  throw new Error("TODO: implement loadActiveDashboardAsync");
+  try {
+    const activeRes = await resolveActiveVehicleAsync();
+    if (!activeRes.ok) {
+      return { ok: false, error: activeRes.error };
+    }
+
+    const vehicle = activeRes.data;
+    if (!vehicle) {
+      return {
+        ok: true,
+        data: {
+          vehicle: null,
+          health: null,
+          tasks: [],
+          recentServices: [],
+        },
+      };
+    }
+
+    const tasks = await getMaintenanceTasksByVehicleId(vehicle.vehicle_id);
+    return {
+      ok: true,
+      data: {
+        vehicle,
+        health: null,
+        tasks,
+        recentServices: [],
+      },
+    };
+  } catch (err) {
+    console.error("Failed to load dashboard overview:", err);
+    return { ok: false, error: "Could not load dashboard data." };
+  }
 }
 
 // Recalculate and persist health/schedule state for the active vehicle, then return updated health

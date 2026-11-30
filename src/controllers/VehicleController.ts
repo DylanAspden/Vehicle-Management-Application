@@ -11,8 +11,53 @@ import {
   insertVehicleProfile,
   updateVehicleMileage,
 } from "@/database/SQLiteDAL";
-import { ControllerResult, setActiveVehicleId } from "./AppSessionController";
+import {
+  ControllerResult,
+  setActiveVehicleId,
+  resolveActiveVehicleAsync,
+  initializeSessionAsync,
+} from "./AppSessionController";
 import defaultTaskPreset from "@/maintenancePresets/defaultMaintenanceTasks.json";
+export interface VehiclesTabState {
+  vehicles: VehicleProfile[];
+  activeVehicleId: number | null;
+}
+
+// Load all vehicles and resolve the currently active vehicle ID in one controller call
+export async function loadVehiclesTabStateAsync(): Promise<
+  ControllerResult<VehiclesTabState>
+> {
+  try {
+    const vehicles = await getAllVehicleProfiles();
+    const activeRes = await resolveActiveVehicleAsync();
+    if (!activeRes.ok) {
+      return { ok: false, error: activeRes.error };
+    }
+
+    return {
+      ok: true,
+      data: {
+        vehicles,
+        activeVehicleId: activeRes.data ? activeRes.data.vehicle_id : null,
+      },
+    };
+  } catch (err) {
+    console.error("Failed to load vehicles tab state:", err);
+    return { ok: false, error: "Could not load vehicles." };
+  }
+}
+
+// Initialize session and load vehicles + active vehicle ID for the Vehicles screen
+export async function prepareVehiclesScreenAsync(): Promise<
+  ControllerResult<VehiclesTabState>
+> {
+  const sessionRes = await initializeSessionAsync();
+  if (!sessionRes.ok) {
+    return { ok: false, error: sessionRes.error };
+  }
+
+  return loadVehiclesTabStateAsync();
+}
 
 // Sanitize and validate raw vehicle profile inputs from the UI
 function validateAndSanitizeVehicleInput(
@@ -59,8 +104,16 @@ function validateAndSanitizeVehicleInput(
 
 // Factory helper: map default JSON maintenance preset entries to a specific vehicle_id
 function mapDefaultTasksToVehicle(vehicleId: number): NewMaintenanceTask[] {
-  // TODO: Map defaultTaskPreset tasks into NewMaintenanceTask[] with vehicle_id: vehicleId
-  throw new Error("TODO: implement mapDefaultTasksToVehicle");
+  const rawList = Array.isArray(defaultTaskPreset)
+    ? defaultTaskPreset
+    : defaultTaskPreset.tasks;
+  return rawList.map((item) => ({
+    vehicle_id: vehicleId,
+    task_name: String(item.task_name).trim(),
+    distance_interval: Number(item.distance_interval),
+    time_interval: Number(item.time_interval),
+    priority: Number(item.priority),
+  }));
 }
 
 // Fetch all stored vehicle profiles for the Vehicles tab list
@@ -87,9 +140,9 @@ export async function createVehicleProfileAsync(
 
   try {
     const created = await insertVehicleProfile(checked.data);
-    // TODO: const seedTasks = mapDefaultTasksToVehicle(created.vehicle_id);
-    // TODO: await insertMaintenanceTasksBatch(seedTasks);
-    // TODO: setActiveVehicleId(created.vehicle_id);
+    const seedTasks = mapDefaultTasksToVehicle(created.vehicle_id);
+    await insertMaintenanceTasksBatch(seedTasks);
+    setActiveVehicleId(created.vehicle_id);
     return { ok: true, data: created };
   } catch (err) {
     console.error("Failed to create vehicle profile:", err);
@@ -101,8 +154,11 @@ export async function createVehicleProfileAsync(
 export function selectActiveVehicleForDashboard(
   vehicleId: number,
 ): ControllerResult<number> {
-  // TODO: Validate positive vehicleId, call setActiveVehicleId(vehicleId), and return { ok: true, data: vehicleId }
-  throw new Error("TODO: implement selectActiveVehicleForDashboard");
+  if (!Number.isInteger(vehicleId) || vehicleId <= 0) {
+    return { ok: false, error: "Invalid vehicle selection." };
+  }
+  setActiveVehicleId(vehicleId);
+  return { ok: true, data: vehicleId };
 }
 
 // Fetch a single vehicle profile by ID (for the detail/edit screen)
