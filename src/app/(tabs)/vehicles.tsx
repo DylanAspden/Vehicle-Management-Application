@@ -56,33 +56,13 @@ export default function VehiclesScreen() {
     setActiveVehicleId(res.data);
   };
 
-  const onQuickAddSamplePress = async () => {
-    const res = await createVehicleProfileAsync({
-      make: "Toyota",
-      model: "Camry Hybrid",
-      year: 2023,
-      current_mileage: 38400,
-      registration: "ABC123",
-    });
-    if (!res.ok) {
-      showPopup("Could Not Save Vehicle", res.error);
-      return;
-    }
-
-    const refreshed = await loadVehiclesTabStateAsync();
-    if (refreshed.ok) {
-      setVehicles(refreshed.data.vehicles);
-      setActiveVehicleId(refreshed.data.activeVehicleId);
-    }
-  };
-
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: currentTheme.background }}
       contentContainerStyle={{
         flexGrow: 1,
-        padding: 16,
-        paddingVertical: 80,
+        paddingTop: 80,
+        paddingBottom: 20,
         alignItems: "center",
       }}
       keyboardShouldPersistTaps="handled"
@@ -90,75 +70,74 @@ export default function VehiclesScreen() {
       <Text style={[ui.typography.title, { color: currentTheme.text }]}>
         Vehicles
       </Text>
-
-      <Link
-        href="/modals/add-vehicle"
-        style={[
-          ui.controls.LinkButton,
-          {
-            color: currentTheme.text,
-            backgroundColor: currentTheme.btnBackground,
-          },
-        ]}
+      <View
+        style={{
+          backgroundColor: currentTheme.glassyBackground,
+          padding: 20,
+          width: "100%",
+          borderRadius: 100,
+          alignItems: "center",
+        }}
       >
-        Add Vehicle
-      </Link>
+        <Link
+          href="/modals/add-vehicle"
+          style={[
+            ui.controls.LinkButton,
+            {
+              color: currentTheme.text,
+              backgroundColor: currentTheme.btnBackground,
+              width: "50%",
+              textAlign: "center",
+            },
+          ]}
+        >
+          Add Vehicle
+        </Link>
 
-      <Pressable
-        onPress={onQuickAddSamplePress}
-        style={[
-          ui.controls.primaryButton,
-          { backgroundColor: currentTheme.btnBackground, marginTop: 8 },
-        ]}
-        accessibilityRole="button"
-        accessibilityLabel="Quick add sample vehicle"
-      >
-        <Text style={[ui.typography.headerTitle, { color: currentTheme.text }]}>
-          Quick Add Sample Vehicle
-        </Text>
-      </Pressable>
-
-      {vehicles.map((item) => {
-        const isSelected = item.vehicle_id === activeVehicleId;
-        return (
-          <View
-            key={item.vehicle_id}
-            style={{
-              width: "100%",
-              padding: 12,
-              marginTop: 10,
-              borderRadius: 10,
-              backgroundColor: isSelected
-                ? currentTheme.btnBackground
-                : "transparent",
-            }}
-          >
-            <Text
-              style={[ui.typography.subtitle, { color: currentTheme.text }]}
+        {vehicles.map((item) => {
+          const isSelected = item.vehicle_id === activeVehicleId;
+          return (
+            <View
+              key={item.vehicle_id}
+              style={[
+                ui.shadows.floatingPill,
+                {
+                  width: "100%",
+                  padding: 25,
+                  marginTop: 10,
+                  backgroundColor: isSelected
+                    ? currentTheme.glassySelectedBackground
+                    : currentTheme.glassyCardBackground,
+                  borderRadius: 50,
+                },
+              ]}
             >
-              {isSelected ? "Active · " : ""}
-              {item.year} {item.make} {item.model} ({item.registration}) ·{" "}
-              {item.current_mileage} km
-            </Text>
-
-            <View style={{ flexDirection: "row", gap: 8, marginTop: 8 }}>
-              <Pressable
-                onPress={() => onSelectActivePress(item.vehicle_id)}
-                style={[
-                  ui.controls.primaryButton,
-                  { backgroundColor: currentTheme.btnBackground },
-                ]}
-                accessibilityRole="button"
-                accessibilityLabel={`Select ${item.make} ${item.model} for dashboard`}
+              <Text
+                style={[ui.typography.subtitle, { color: currentTheme.text }]}
               >
-                <Text style={{ color: currentTheme.text }}>
-                  {isSelected ? "Selected" : "Set Active"}
-                </Text>
-              </Pressable>
+                {item.year} {item.make} {item.model} ({item.registration}) ·{" "}
+                {item.current_mileage} km
+              </Text>
+
+              <View style={{ flexDirection: "row", gap: 5 }}>
+                <Pressable
+                  onPress={() => onSelectActivePress(item.vehicle_id)}
+                  style={[
+                    ui.controls.primaryButton,
+                    { backgroundColor: currentTheme.btnBackground },
+                  ]}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Select ${item.make} ${item.model} for dashboard`}
+                >
+                  <Text style={{ color: currentTheme.text }}>
+                    {isSelected ? "Selected" : "Set Active"}
+                  </Text>
+                </Pressable>
+              </View>
             </View>
-          </View>
-        );
-      })}
+          );
+        })}
+      </View>
     </ScrollView>
   );
 }
