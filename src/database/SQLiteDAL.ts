@@ -151,3 +151,239 @@ export async function getAllVehicleProfiles(): Promise<VehicleProfile[]> {
      ORDER BY vehicle_id DESC;`,
   );
 }
+
+// Update current_mileage for a specific vehicle
+export async function updateVehicleMileage(
+  vehicleId: number,
+  currentMileage: number,
+): Promise<void> {
+  const db = await initDatabase();
+  await db.runAsync(
+    `UPDATE VehicleProfile
+     SET current_mileage = ?
+     WHERE vehicle_id = ?;`,
+    [currentMileage, vehicleId],
+  );
+}
+
+// MaintenanceTask Queries
+// Insert a single MaintenanceTask and return it with its generated task_id
+export async function insertMaintenanceTask(
+  task: NewMaintenanceTask,
+): Promise<MaintenanceTask> {
+  const db = await initDatabase();
+  const result = await db.runAsync(
+    `INSERT INTO MaintenanceTask (vehicle_id, task_name, distance_interval, time_interval, priority)
+     VALUES (?, ?, ?, ?, ?);`,
+    [
+      task.vehicle_id,
+      task.task_name,
+      task.distance_interval,
+      task.time_interval,
+      task.priority,
+    ],
+  );
+
+  return {
+    task_id: Number(result.lastInsertRowId),
+    ...task,
+  };
+}
+
+// Fetch all MaintenanceTask rows for a vehicle
+export async function getMaintenanceTasksByVehicleId(
+  vehicleId: number,
+): Promise<MaintenanceTask[]> {
+  const db = await initDatabase();
+  return db.getAllAsync<MaintenanceTask>(
+    `SELECT task_id, vehicle_id, task_name, distance_interval, time_interval, priority
+     FROM MaintenanceTask
+     WHERE vehicle_id = ?
+     ORDER BY priority DESC, task_id ASC;`,
+    [vehicleId],
+  );
+}
+
+// Insert multiple MaintenanceTask rows in a single transaction
+export async function insertMaintenanceTasksBatch(
+  tasks: NewMaintenanceTask[],
+): Promise<void> {
+  const db = await initDatabase();
+  await db.withTransactionAsync(async () => {
+    for (const task of tasks) {
+      await db.runAsync(
+        `INSERT INTO MaintenanceTask (vehicle_id, task_name, distance_interval, time_interval, priority)
+         VALUES (?, ?, ?, ?, ?);`,
+        [
+          task.vehicle_id,
+          task.task_name,
+          task.distance_interval,
+          task.time_interval,
+          task.priority,
+        ],
+      );
+    }
+  });
+}
+
+// ServiceRecord queries
+// Insert a new ServiceRecord and return it with its generated service_id
+export async function insertServiceRecord(
+  record: NewServiceRecord,
+): Promise<ServiceRecord> {
+  const db = await initDatabase();
+  const result = await db.runAsync(
+    `INSERT INTO ServiceRecord (vehicle_id, task_id, completion_date, service_mileage, service_notes)
+     VALUES (?, ?, ?, ?, ?);`,
+    [
+      record.vehicle_id,
+      record.task_id,
+      record.completion_date,
+      record.service_mileage,
+      record.service_notes,
+    ],
+  );
+
+  return {
+    service_id: Number(result.lastInsertRowId),
+    ...record,
+  };
+}
+
+// Fetch all ServiceRecord rows for a vehicle (newest first)
+export async function getServiceRecordsByVehicleId(
+  vehicleId: number,
+): Promise<ServiceRecord[]> {
+  const db = await initDatabase();
+  return db.getAllAsync<ServiceRecord>(
+    `SELECT service_id, vehicle_id, task_id, completion_date, service_mileage, service_notes
+     FROM ServiceRecord
+     WHERE vehicle_id = ?
+     ORDER BY completion_date DESC, service_id DESC;`,
+    [vehicleId],
+  );
+}
+
+// VehicleHealth queries
+// Fetch the VehicleHealth row for a given vehicle_id (or null if none exists yet)
+export async function getVehicleHealthByVehicleId(
+  vehicleId: number,
+): Promise<VehicleHealth | null> {
+  const db = await initDatabase();
+  return db.getFirstAsync<VehicleHealth>(
+    `SELECT health_id, vehicle_id, current_score, condition_label, last_calculated
+     FROM VehicleHealth
+     WHERE vehicle_id = ?;`,
+    [vehicleId],
+  );
+}
+
+// Insert or update the VehicleHealth record for a vehicle_id
+export async function upsertVehicleHealth(
+  health: NewVehicleHealth,
+): Promise<VehicleHealth> {
+  const db = await initDatabase();
+  const existing = await getVehicleHealthByVehicleId(health.vehicle_id);
+
+  if (existing) {
+    await db.runAsync(
+      `UPDATE VehicleHealth
+       SET current_score = ?, condition_label = ?, last_calculated = ?
+       WHERE vehicle_id = ?;`,
+      [
+        health.current_score,
+        health.condition_label,
+        health.last_calculated,
+        health.vehicle_id,
+      ],
+    );
+
+    return {
+      health_id: existing.health_id,
+      ...health,
+    };
+  }
+
+  const result = await db.runAsync(
+    `INSERT INTO VehicleHealth (vehicle_id, current_score, condition_label, last_calculated)
+     VALUES (?, ?, ?, ?);`,
+    [
+      health.vehicle_id,
+      health.current_score,
+      health.condition_label,
+      health.last_calculated,
+    ],
+  );
+
+  return {
+    health_id: Number(result.lastInsertRowId),
+    ...health,
+  };
+}
+
+// Misc queries
+// Insert an Attachment row storing a local file URI for a ServiceRecord
+export async function insertAttachment(
+  attachment: NewAttachment,
+): Promise<Attachment> {
+  const db = await initDatabase();
+  const result = await db.runAsync(
+    `INSERT INTO Attachment (service_id, format, file_location)
+     VALUES (?, ?, ?);`,
+    [attachment.service_id, attachment.format, attachment.file_location],
+  );
+
+  return {
+    document_id: Number(result.lastInsertRowId),
+    ...attachment,
+  };
+}
+
+// Fetch all Attachment rows for a ServiceRecord
+export async function getAttachmentsByServiceId(
+  serviceId: number,
+): Promise<Attachment[]> {
+  const db = await initDatabase();
+  return db.getAllAsync<Attachment>(
+    `SELECT document_id, service_id, format, file_location
+     FROM Attachment
+     WHERE service_id = ?
+     ORDER BY document_id ASC;`,
+    [serviceId],
+  );
+}
+
+// Insert a ScheduledNotification row linked to a MaintenanceTask
+export async function insertScheduledNotification(
+  notification: NewScheduledNotification,
+): Promise<ScheduledNotification> {
+  const db = await initDatabase();
+  const result = await db.runAsync(
+    `INSERT INTO ScheduledNotification (task_id, trigger_date, trigger_mileage)
+     VALUES (?, ?, ?);`,
+    [
+      notification.task_id,
+      notification.trigger_date,
+      notification.trigger_mileage,
+    ],
+  );
+
+  return {
+    notification_id: Number(result.lastInsertRowId),
+    ...notification,
+  };
+}
+
+// Fetch ScheduledNotification rows for a MaintenanceTask
+export async function getScheduledNotificationsByTaskId(
+  taskId: number,
+): Promise<ScheduledNotification[]> {
+  const db = await initDatabase();
+  return db.getAllAsync<ScheduledNotification>(
+    `SELECT notification_id, task_id, trigger_date, trigger_mileage
+     FROM ScheduledNotification
+     WHERE task_id = ?
+     ORDER BY notification_id ASC;`,
+    [taskId],
+  );
+}
