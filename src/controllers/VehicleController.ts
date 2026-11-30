@@ -9,7 +9,6 @@ import {
   getMaintenanceTasksByVehicleId,
   insertMaintenanceTasksBatch,
   insertVehicleProfile,
-  updateVehicleMileage,
 } from "@/database/SQLiteDAL";
 import {
   ControllerResult,
@@ -18,9 +17,29 @@ import {
   initializeSessionAsync,
 } from "./AppSessionController";
 import defaultTaskPreset from "@/maintenancePresets/defaultMaintenanceTasks.json";
+
 export interface VehiclesTabState {
   vehicles: VehicleProfile[];
   activeVehicleId: number | null;
+}
+
+export interface MaintenancePresetOption {
+  id: "default";
+  label: string;
+  description: string;
+}
+
+export const AVAILABLE_MAINTENANCE_PRESETS: MaintenancePresetOption[] = [
+  {
+    id: "default",
+    label: "Default Maintenance Tasks",
+    description: "Loads standard tasks from defaultMaintenanceTasks.json",
+  },
+];
+
+export interface VehicleCreationOutcome {
+  vehicle: VehicleProfile;
+  message: string;
 }
 
 // Load all vehicles and resolve the currently active vehicle ID in one controller call
@@ -41,9 +60,8 @@ export async function loadVehiclesTabStateAsync(): Promise<
         activeVehicleId: activeRes.data ? activeRes.data.vehicle_id : null,
       },
     };
-  } catch (err) {
-    console.error("Failed to load vehicles tab state:", err);
-    return { ok: false, error: "Could not load vehicles." };
+  } catch {
+    return { ok: false, error: "Could not load vehicles from the database." };
   }
 }
 
@@ -123,16 +141,15 @@ export async function listVehicleProfilesAsync(): Promise<
   try {
     const profiles = await getAllVehicleProfiles();
     return { ok: true, data: profiles };
-  } catch (err) {
-    console.error("Failed to load vehicle profiles:", err);
+  } catch {
     return { ok: false, error: "Failed to load vehicles from database." };
   }
 }
 
-// Validate input, create vehicle profile, seed default tasks, and set active vehicle
+// Validate input, create vehicle profile, set active vehicle, and return a readable status message
 export async function createVehicleProfileAsync(
   input: NewVehicleProfile,
-): Promise<ControllerResult<VehicleProfile>> {
+): Promise<ControllerResult<VehicleCreationOutcome>> {
   const checked = validateAndSanitizeVehicleInput(input);
   if (!checked.ok) {
     return checked;
@@ -140,13 +157,76 @@ export async function createVehicleProfileAsync(
 
   try {
     const created = await insertVehicleProfile(checked.data);
-    const seedTasks = mapDefaultTasksToVehicle(created.vehicle_id);
-    await insertMaintenanceTasksBatch(seedTasks);
     setActiveVehicleId(created.vehicle_id);
-    return { ok: true, data: created };
+    return {
+      ok: true,
+      data: {
+        vehicle: created,
+        message: `${created.year} ${created.make} ${created.model} (${created.registration}) created.`,
+      },
+    };
   } catch (err) {
-    console.error("Failed to create vehicle profile:", err);
-    return { ok: false, error: "Failed to save vehicle profile to database." };
+    const rawMsg = err instanceof Error ? err.message : String(err);
+    const isDuplicate =
+      rawMsg.toUpperCase().includes("UNIQUE") ||
+      rawMsg.toLowerCase().includes("unique constraint");
+
+    return {
+      ok: false,
+      error: isDuplicate
+        ? `A vehicle with registration "${checked.data.registration}" already exists.`
+        : "Failed to save vehicle profile to database.",
+    };
+  }
+}
+
+// Check whether a vehicle currently has no maintenance tasks in SQLite
+export async function needsInitialMaintenanceTasksAsync(
+  vehicleId: number,
+): Promise<ControllerResult<boolean>> {
+  if (!Number.isInteger(vehicleId) || vehicleId <= 0) {
+    return { ok: false, error: "Invalid vehicle ID." };
+  }
+
+  try {
+    const tasks = await getMaintenanceTasksByVehicleId(vehicleId);
+    return { ok: true, data: tasks.length === 0 };
+  } catch {
+    return {
+      ok: false,
+      error: "Could not check maintenance tasks for this vehicle.",
+    };
+  }
+}
+
+// Load maintenance tasks for a vehicle from the selected JSON preset
+export async function applyMaintenancePresetToVehicleAsync(
+  vehicleId: number,
+  presetId: MaintenancePresetOption["id"] = "default",
+): Promise<ControllerResult<string>> {
+  if (!Number.isInteger(vehicleId) || vehicleId <= 0) {
+    return { ok: false, error: "Invalid vehicle ID." };
+  }
+
+  if (presetId !== "default") {
+    return {
+      ok: false,
+      error: "Selected maintenance preset is not supported.",
+    };
+  }
+
+  try {
+    const tasks = mapDefaultTasksToVehicle(vehicleId);
+    await insertMaintenanceTasksBatch(tasks);
+    return {
+      ok: true,
+      data: `Loaded ${tasks.length} maintenance tasks from the default preset.`,
+    };
+  } catch {
+    return {
+      ok: false,
+      error: "Warning: Could not save maintenance tasks to the database.",
+    };
   }
 }
 

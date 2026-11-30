@@ -15,9 +15,11 @@ export async function initializeSessionAsync(): Promise<
   try {
     await initDatabase();
     return { ok: true, data: true };
-  } catch (err) {
-    console.error("Failed to initialize session:", err);
-    return { ok: false, error: "Could not initialize local database." };
+  } catch {
+    return {
+      ok: false,
+      error: "Could not start the local vehicle database.",
+    };
   }
 }
 
@@ -50,9 +52,11 @@ export async function resolveActiveVehicleAsync(): Promise<
     const resolved = matched ?? vehicles[0];
     activeVehicleId = resolved.vehicle_id;
     return { ok: true, data: resolved };
-  } catch (err) {
-    console.error("Failed to resolve active vehicle:", err);
-    return { ok: false, error: "Could not load active vehicle profile." };
+  } catch {
+    return {
+      ok: false,
+      error: "Could not load the active vehicle profile.",
+    };
   }
 }
 
@@ -61,7 +65,7 @@ export async function refreshVehicleAnalyticsAsync(
   vehicleId: number,
 ): Promise<ControllerResult<void>> {
   if (!Number.isInteger(vehicleId) || vehicleId <= 0) {
-    return { ok: false, error: "Invalid vehicle ID for analytics refresh." };
+    return { ok: false, error: "Invalid vehicle selected for health check." };
   }
   // TODO: Call predictive maintenance / health calculation and persist VehicleHealth via DAL
   return { ok: true, data: undefined };

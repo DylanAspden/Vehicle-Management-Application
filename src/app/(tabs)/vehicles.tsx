@@ -11,8 +11,6 @@ import { useFocusEffect, Link } from "expo-router";
 import { theme, ui } from "@/constants/theme";
 import { VehicleProfile } from "@/models";
 import {
-  createVehicleProfileAsync,
-  loadVehiclesTabStateAsync,
   prepareVehiclesScreenAsync,
   selectActiveVehicleForDashboard,
 } from "@/controllers/VehicleController";
@@ -119,7 +117,7 @@ export default function VehiclesScreen() {
                 {item.current_mileage} km
               </Text>
 
-              <View style={{ flexDirection: "row", gap: 5 }}>
+              <View style={{ flexDirection: "row" }}>
                 <Pressable
                   onPress={() => onSelectActivePress(item.vehicle_id)}
                   style={[

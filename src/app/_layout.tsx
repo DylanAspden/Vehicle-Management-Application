@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Stack, router } from "expo-router";
 import {
+  Alert,
   View,
   Text,
   Pressable,
@@ -40,13 +41,18 @@ export default function RootLayout() {
     authenticateUser();
   }, [authenticateUser]);
 
+  const [bootError, setBootError] = useState<string | null>(null);
+
   useEffect(() => {
     if (!isAuthenticated) return;
     const initializeApp = async () => {
       try {
         await initializeAppServicesAsync();
-      } catch (error) {
-        console.error("Error during app initialization:", error);
+      } catch {
+        const message =
+          "Could not finish setting up app services. Please try unlocking again.";
+        setBootError(message);
+        Alert.alert("Startup Error", message, [{ text: "OK" }]);
       } finally {
         setIsBootReady(true);
       }
@@ -176,6 +182,15 @@ export default function RootLayout() {
           headerShown: true,
           headerTransparent: true,
           header: () => renderFloatingPillHeader("Record Vehicle Service"),
+        }}
+      />
+      <Stack.Screen
+        name="modals/select-maintenance-preset"
+        options={{
+          presentation: "transparentModal",
+          headerShown: true,
+          headerTransparent: true,
+          header: () => renderFloatingPillHeader("Select Task Preset"),
         }}
       />
     </Stack>

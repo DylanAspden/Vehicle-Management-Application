@@ -10,7 +10,10 @@ import {
 } from "react-native";
 import { router } from "expo-router";
 import { theme, ui } from "@/constants/theme";
-import { createVehicleProfileAsync } from "@/controllers/VehicleController";
+import {
+  createVehicleProfileAsync,
+  needsInitialMaintenanceTasksAsync,
+} from "@/controllers/VehicleController";
 
 export default function AddVehicleModal() {
   const colorScheme = useColorScheme();
@@ -39,16 +42,26 @@ export default function AddVehicleModal() {
       return;
     }
 
-    Alert.alert(
-      "Vehicle Created",
-      `${result.data.year} ${result.data.make} ${result.data.model} (${result.data.registration}) saved.`,
-      [
-        {
-          text: "OK",
-          onPress: () => router.back(),
-        },
-      ],
+    const createdVehicle = result.data.vehicle;
+    const needsTasksRes = await needsInitialMaintenanceTasksAsync(
+      createdVehicle.vehicle_id,
     );
+
+    Alert.alert("Vehicle Created", result.data.message, [
+      {
+        text: "OK",
+        onPress: () => {
+          if (needsTasksRes.ok && needsTasksRes.data) {
+            router.replace({
+              pathname: "/modals/select-maintenance-preset",
+              params: { vehicleId: String(createdVehicle.vehicle_id) },
+            });
+          } else {
+            router.back();
+          }
+        },
+      },
+    ]);
   };
 
   const inputStyle = {
