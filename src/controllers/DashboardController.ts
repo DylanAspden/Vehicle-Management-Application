@@ -10,6 +10,8 @@ import {
   VehicleProfile,
 } from "@/models";
 import {
+  deleteMaintenanceTaskById,
+  deleteServiceRecordById,
   getAllVehicleProfiles,
   getAttachmentsByServiceId,
   getMaintenanceTasksByVehicleId,
@@ -27,6 +29,12 @@ import {
   refreshVehicleAnalyticsAsync,
   resolveActiveVehicleAsync,
 } from "./AppSessionController";
+import {
+  AttachmentSourceInput,
+  removeSavedAttachmentAsync,
+  saveAttachmentToDedicatedStorageAsync,
+  validateAttachmentFileAsync,
+} from "@/services/AttachmentService";
 
 export interface DashboardOverview {
   vehicle: VehicleProfile | null;
@@ -175,19 +183,165 @@ export async function updateVehicleMileageAsync(
   }
 }
 
-// Validate service log inputs (mileage, task link, and ISO completion timestamp) before saving
-function validateServiceRecordInput(
+// Validate service log inputs before writing to storage or SQLite
+export function validateServiceRecordInput(
   input: NewServiceRecord,
-  currentVehicleMileage: number,
 ): ControllerResult<NewServiceRecord> {
-  // TODO: Validate task_id > 0, completion_date ISO string, and service_mileage >= 0
-  throw new Error("TODO: implement validateServiceRecordInput");
+  const vehicleId = Number(input.vehicle_id);
+  const taskId = Number(input.task_id);
+  const serviceMileage = Number(input.service_mileage);
+  const completionDate = String(input.completion_date ?? "").trim();
+  const serviceNotes = String(input.service_notes ?? "").trim();
+
+  if (!Number.isInteger(vehicleId) || vehicleId <= 0) {
+    return {
+      ok: false,
+      error: "Select a valid vehicle before logging service.",
+    };
+  }
+
+  if (!Number.isInteger(taskId) || taskId <= 0) {
+    return { ok: false, error: "Select a maintenance task for this service." };
+  }
+
+  if (!completionDate || Number.isNaN(Date.parse(completionDate))) {
+    return { ok: false, error: "Enter a valid service completion date." };
+  }
+
+  if (!Number.isFinite(serviceMileage) || serviceMileage < 0) {
+    return {
+      ok: false,
+      error: "Service mileage must be 0 km or greater.",
+    };
+  }
+
+  return {
+    ok: true,
+    data: {
+      vehicle_id: vehicleId,
+      task_id: taskId,
+      completion_date: completionDate,
+      service_mileage: Math.round(serviceMileage),
+      service_notes: serviceNotes,
+    },
+  };
 }
 
-// Convert stored ISO date-time strings into display-ready strings for Dashboard cards/history
-function formatDashboardTimestamp(isoTimestamp: string): string {
-  // TODO: Parse ISO string safely and return human-readable date/time for UI display
-  throw new Error("TODO: implement formatDashboardTimestamp");
+export interface LoggedServiceResult {
+  serviceRecord: ServiceRecord;
+  attachment: Attachment | null;
+  updatedMileage: number | null;
+}
+
+export interface LoggedServiceResult {
+  serviceRecord: ServiceRecord;
+  attachment: Attachment | null;
+  attachmentWarning: string | null;
+  updatedMileage: number | null;
+}
+
+// Validate inputs, save ServiceRecord first, then persist & link optional Attachment safely
+export async function logCompletedServiceAsync(
+  input: NewServiceRecord,
+  attachmentFile?: AttachmentSourceInput | null,
+): Promise<ControllerResult<LoggedServiceResult>> {
+  const validation = validateServiceRecordInput(input);
+  if (!validation.ok) {
+    return validation;
+  }
+
+  const cleanInput = validation.data;
+  const hasAttachment = Boolean(attachmentFile?.uri?.trim());
+
+  // Pre-validate attachment before writing ServiceRecord so invalid files fail fast
+  if (hasAttachment && attachmentFile) {
+    try {
+      await validateAttachmentFileAsync(attachmentFile);
+    } catch (err) {
+      return {
+        ok: false,
+        error:
+          err instanceof Error && err.message
+            ? err.message
+            : "Selected attachment is invalid.",
+      };
+    }
+  }
+
+  try {
+    // 1. Save ServiceRecord first so we have a real service_id
+    const serviceRecord = await insertServiceRecord(cleanInput);
+
+    let attachmentRow: Attachment | null = null;
+    let attachmentWarning: string | null = null;
+
+    // 2. Save file + manifest, then link in SQLite Attachment table with rollback safety
+    if (hasAttachment && attachmentFile) {
+      let savedFile: Awaited<
+        ReturnType<typeof saveAttachmentToDedicatedStorageAsync>
+      > | null = null;
+
+      try {
+        savedFile = await saveAttachmentToDedicatedStorageAsync(
+          attachmentFile,
+          {
+            vehicleId: cleanInput.vehicle_id,
+            taskId: cleanInput.task_id,
+            serviceId: serviceRecord.service_id,
+          },
+        );
+
+        const newAttachment: NewAttachment = {
+          service_id: serviceRecord.service_id,
+          format: savedFile.format,
+          file_location: savedFile.fileLocation,
+        };
+        attachmentRow = await insertAttachment(newAttachment);
+      } catch (err) {
+        if (savedFile) {
+          await removeSavedAttachmentAsync(
+            savedFile.fileLocation,
+            savedFile.recoveryEntry.storedFileName,
+          ).catch(() => {});
+        }
+        attachmentWarning =
+          err instanceof Error && err.message
+            ? `Service logged, but attachment could not be saved: ${err.message}`
+            : "Service logged, but attachment could not be saved.";
+      }
+    }
+
+    // 3. Update vehicle odometer if logged service mileage is higher
+    let updatedMileage: number | null = null;
+    const vehicles = await getAllVehicleProfiles();
+    const vehicle = vehicles.find(
+      (v) => v.vehicle_id === cleanInput.vehicle_id,
+    );
+    if (vehicle && cleanInput.service_mileage > vehicle.current_mileage) {
+      await updateVehicleMileage(
+        cleanInput.vehicle_id,
+        cleanInput.service_mileage,
+      );
+      updatedMileage = cleanInput.service_mileage;
+    }
+
+    // TODO: Wire refreshVehicleAnalyticsAsync(cleanInput.vehicle_id) once health engine is ready
+
+    return {
+      ok: true,
+      data: {
+        serviceRecord,
+        attachment: attachmentRow,
+        attachmentWarning,
+        updatedMileage,
+      },
+    };
+  } catch {
+    return {
+      ok: false,
+      error: "Could not save the service record.",
+    };
+  }
 }
 
 // Recalculate and persist health/schedule state for the active vehicle, then return updated health
@@ -196,15 +350,6 @@ export async function recalculateActiveVehicleHealthAsync(
 ): Promise<ControllerResult<VehicleHealth | null>> {
   // TODO: Trigger refreshVehicleAnalyticsAsync(vehicleId) and fetch updated VehicleHealth via DAL
   throw new Error("TODO: implement recalculateActiveVehicleHealthAsync");
-}
-
-// Log a completed ServiceRecord, optional Attachment, and refresh vehicle health
-export async function logCompletedServiceAsync(
-  input: NewServiceRecord,
-  attachment?: Omit<NewAttachment, "service_id">,
-): Promise<ControllerResult<ServiceRecord>> {
-  // TODO: Validate input -> insertServiceRecord -> optional insertAttachment -> update mileage if needed -> recalculate health
-  throw new Error("TODO: implement logCompletedServiceAsync");
 }
 
 // Load attachments linked to a specific service record
@@ -229,4 +374,54 @@ export async function createTaskNotificationAsync(
 ): Promise<ControllerResult<ScheduledNotification>> {
   // TODO: Validate trigger date/mileage and call insertScheduledNotification(notification)
   throw new Error("TODO: implement createTaskNotificationAsync");
+}
+
+// Delete a service record (and clean up any linked local attachment files)
+export async function deleteServiceRecordAsync(
+  serviceId: number,
+  vehicleId?: number,
+): Promise<ControllerResult<void>> {
+  if (!Number.isInteger(serviceId) || serviceId <= 0) {
+    return { ok: false, error: "Invalid service record selected." };
+  }
+
+  try {
+    const linkedAttachments = await getAttachmentsByServiceId(serviceId);
+    for (const att of linkedAttachments) {
+      const fileName = att.file_location.split("/").pop() ?? "";
+      await removeSavedAttachmentAsync(att.file_location, fileName).catch(
+        () => {},
+      );
+    }
+
+    await deleteServiceRecordById(serviceId);
+
+    // TODO: Wire refreshVehicleAnalyticsAsync(vehicleId) once health engine is ready
+    void vehicleId;
+
+    return { ok: true, data: undefined };
+  } catch {
+    return { ok: false, error: "Could not delete the service record." };
+  }
+}
+
+// Delete a maintenance task for a vehicle
+export async function deleteMaintenanceTaskAsync(
+  taskId: number,
+  vehicleId?: number,
+): Promise<ControllerResult<void>> {
+  if (!Number.isInteger(taskId) || taskId <= 0) {
+    return { ok: false, error: "Invalid maintenance task selected." };
+  }
+
+  try {
+    await deleteMaintenanceTaskById(taskId);
+
+    // TODO: Wire refreshVehicleAnalyticsAsync(vehicleId) once health engine is ready
+    void vehicleId;
+
+    return { ok: true, data: undefined };
+  } catch {
+    return { ok: false, error: "Could not delete the maintenance task." };
+  }
 }

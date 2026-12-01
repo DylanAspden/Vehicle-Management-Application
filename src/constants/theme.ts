@@ -112,6 +112,27 @@ export const ui = {
       flexWrap: "wrap",
       gap: Math.round(8 * scale),
     },
+    modalSheet: {
+      padding: theme.spacing.medium + 4,
+      marginVertical: 60,
+      marginTop: 130,
+      width: "100%" as const,
+      flexGrow: 1,
+      borderRadius: 100,
+    },
+    modalScrollContent: {
+      flexGrow: 1,
+      padding: theme.spacing.medium + 4,
+      paddingVertical: 40,
+      gap: Math.round(12 * scale),
+    },
+    optionCard: {
+      width: "100%" as const,
+      padding: theme.spacing.medium,
+      borderRadius: theme.borderRadius.default,
+      borderWidth: 1,
+      gap: Math.round(8 * scale),
+    },
   }),
 
   typography: StyleSheet.create({
@@ -227,6 +248,24 @@ export const ui = {
       borderRadius: theme.borderRadius.default,
       justifyContent: "center",
       alignItems: "center",
+    },
+    textInput: {
+      width: "100%" as const,
+      minHeight: Math.round(48 * scale),
+      padding: 15,
+      borderRadius: theme.borderRadius.default,
+      borderWidth: 1,
+      fontSize: Math.round(16 * scale),
+    },
+    secondaryButton: {
+      marginTop: 10,
+      minHeight: Math.round(48 * scale),
+      minWidth: Math.round(160 * scale),
+      paddingVertical: Math.round(12 * scale),
+      paddingHorizontal: theme.spacing.large,
+      borderRadius: theme.borderRadius.default,
+      justifyContent: "center" as const,
+      alignItems: "center" as const,
     },
   }),
 };

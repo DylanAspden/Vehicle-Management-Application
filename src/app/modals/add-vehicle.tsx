@@ -64,36 +64,25 @@ export default function AddVehicleModal() {
     ]);
   };
 
-  const inputStyle = {
-    width: "100%" as const,
-    padding: 15,
-    borderRadius: 50,
-    borderWidth: 1,
-    borderColor: currentTheme.glassyBorder,
-    backgroundColor: currentTheme.glassyCardBackground,
-    color: currentTheme.text,
-    marginBottom: 12,
-  };
+  const themedInputStyle = [
+    ui.controls.textInput,
+    {
+      borderColor: currentTheme.glassyBorder,
+      backgroundColor: currentTheme.glassyCardBackground,
+      color: currentTheme.text,
+    },
+  ];
 
   return (
     <View
-      style={{
-        backgroundColor: currentTheme.glassyBackground,
-        padding: 20,
-        marginVertical: 60,
-        marginTop: 130,
-        width: "100%",
-        flexGrow: 1,
-        borderRadius: 100,
-      }}
+      style={[
+        ui.layout.modalSheet,
+        { backgroundColor: currentTheme.glassyBackground },
+      ]}
     >
       <ScrollView
         style={{ flex: 1 }}
-        contentContainerStyle={{
-          flexGrow: 1,
-          padding: 20,
-          paddingVertical: 50,
-        }}
+        contentContainerStyle={ui.layout.modalScrollContent}
         keyboardShouldPersistTaps="handled"
       >
         <Text
@@ -110,7 +99,7 @@ export default function AddVehicleModal() {
           placeholderTextColor={currentTheme.tabInactive}
           value={make}
           onChangeText={setMake}
-          style={inputStyle}
+          style={themedInputStyle}
         />
 
         <TextInput
@@ -118,7 +107,7 @@ export default function AddVehicleModal() {
           placeholderTextColor={currentTheme.tabInactive}
           value={model}
           onChangeText={setModel}
-          style={inputStyle}
+          style={themedInputStyle}
         />
 
         <TextInput
@@ -127,7 +116,7 @@ export default function AddVehicleModal() {
           value={year}
           onChangeText={setYear}
           keyboardType="number-pad"
-          style={inputStyle}
+          style={themedInputStyle}
         />
 
         <TextInput
@@ -136,16 +125,16 @@ export default function AddVehicleModal() {
           value={registration}
           onChangeText={setRegistration}
           autoCapitalize="characters"
-          style={inputStyle}
+          style={themedInputStyle}
         />
 
         <TextInput
-          placeholder="Current Mileage in km (e.g. 38400)"
+          placeholder="Current Mileage in km (e.g. 00000)"
           placeholderTextColor={currentTheme.tabInactive}
           value={mileage}
           onChangeText={setMileage}
           keyboardType="number-pad"
-          style={inputStyle}
+          style={themedInputStyle}
         />
 
         <Pressable
@@ -170,11 +159,13 @@ export default function AddVehicleModal() {
           onPress={() => router.back()}
           disabled={submitting}
           style={[
-            ui.controls.primaryButton,
-            { backgroundColor: currentTheme.navBackground, marginTop: 10 },
+            ui.controls.secondaryButton,
+            { backgroundColor: currentTheme.navBackground },
           ]}
         >
-          <Text style={[ui.typography.subtitle, { color: currentTheme.text }]}>
+          <Text
+            style={[ui.typography.headerTitle, { color: currentTheme.text }]}
+          >
             Cancel
           </Text>
         </Pressable>

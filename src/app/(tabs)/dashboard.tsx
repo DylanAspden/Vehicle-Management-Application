@@ -13,6 +13,7 @@ import { useFocusEffect, Link, router } from "expo-router";
 import { theme, ui } from "@/constants/theme";
 import {
   DashboardOverview,
+  deleteServiceRecordAsync,
   prepareDashboardScreenAsync,
   updateVehicleMileageAsync,
 } from "@/controllers/DashboardController";
@@ -30,6 +31,7 @@ export default function DashboardScreen() {
   const [isLoading, setIsLoading] = useState(true);
   const [mileageInput, setMileageInput] = useState("");
   const [savingMileage, setSavingMileage] = useState(false);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
 
   const showPopup = (title: string, message: string) => {
     Alert.alert(title, message, [{ text: "OK" }]);
@@ -86,6 +88,36 @@ export default function DashboardScreen() {
     showPopup(
       "Mileage Updated",
       `Odometer set to ${res.data.toLocaleString()} km.`,
+    );
+  };
+
+  const handleDeleteServiceRecord = (serviceId: number) => {
+    Alert.alert(
+      "Delete Service Record",
+      "Are you sure you want to delete this service entry and any linked attachment?",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Delete",
+          style: "destructive",
+          onPress: async () => {
+            setDeletingId(serviceId);
+            const res = await deleteServiceRecordAsync(
+              serviceId,
+              overview.vehicle?.vehicle_id,
+            );
+            setDeletingId(null);
+
+            if (!res.ok) {
+              showPopup("Delete Failed", res.error);
+              return;
+            }
+
+            await refreshDashboard();
+            showPopup("Deleted", "Service record removed.");
+          },
+        },
+      ],
     );
   };
 
@@ -381,6 +413,11 @@ export default function DashboardScreen() {
           </>
         )}
 
+        {/* 
+        TODO: Future addition only show the top 4 tasks and add a 
+        expo page controller to prevent overcrowded dashboard 
+        */}
+
         {overview.vehicle && (
           <View
             style={[
@@ -557,7 +594,7 @@ export default function DashboardScreen() {
                     key={record.service_id}
                     style={{
                       padding: theme.spacing.medium,
-                      borderRadius: 24,
+                      borderRadius: theme.borderRadius.default,
                       backgroundColor: currentTheme.navBackground,
                       gap: 6,
                     }}
@@ -565,7 +602,7 @@ export default function DashboardScreen() {
                     <Text
                       style={[
                         ui.typography.headerTitle,
-                        { color: currentTheme.text },
+                        { color: currentTheme.text, textAlign: "center" },
                       ]}
                     >
                       {record.service_mileage.toLocaleString()} km ·{" "}
@@ -586,9 +623,36 @@ export default function DashboardScreen() {
                     <View
                       style={[
                         ui.layout.vehicleActionsRow,
-                        { justifyContent: "flex-end", marginTop: 4 },
+                        { marginTop: 4, justifyContent: "center" },
                       ]}
                     >
+                      <Pressable
+                        disabled={deletingId === record.service_id}
+                        onPress={() =>
+                          handleDeleteServiceRecord(record.service_id)
+                        }
+                        style={[
+                          ui.controls.actionButton,
+                          {
+                            backgroundColor: currentTheme.navBackground,
+                            borderWidth: 1,
+                            borderColor: currentTheme.glassyCardBorder,
+                          },
+                        ]}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Delete service record ${record.service_id}`}
+                      >
+                        <Text
+                          style={[
+                            ui.typography.actionButtonText,
+                            { color: theme.colours.error },
+                          ]}
+                        >
+                          {deletingId === record.service_id
+                            ? "Deleting..."
+                            : "Delete"}
+                        </Text>
+                      </Pressable>
                       <Pressable
                         onPress={() =>
                           showPopup(

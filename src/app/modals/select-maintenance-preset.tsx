@@ -51,24 +51,16 @@ export default function SelectMaintenancePresetModal() {
 
   return (
     <View
-      style={{
-        backgroundColor: currentTheme.glassyBackground,
-        padding: 20,
-        marginVertical: 60,
-        marginTop: 130,
-        width: "100%",
-        flexGrow: 1,
-        borderRadius: 100,
-      }}
+      style={[
+        ui.layout.modalSheet,
+        { backgroundColor: currentTheme.glassyBackground },
+      ]}
     >
       <ScrollView
         style={{ flex: 1 }}
-        contentContainerStyle={{
-          flexGrow: 1,
-          padding: 20,
-          paddingVertical: 40,
-        }}
+        contentContainerStyle={ui.layout.modalScrollContent}
         keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={true}
       >
         <Text
           style={[
@@ -82,11 +74,7 @@ export default function SelectMaintenancePresetModal() {
         <Text
           style={[
             ui.typography.subtitle,
-            {
-              color: currentTheme.text,
-              textAlign: "center",
-              marginBottom: 16,
-            },
+            { color: currentTheme.text, textAlign: "center" },
           ]}
         >
           This vehicle doesn't have any maintenance tasks yet. Select a preset
@@ -96,24 +84,27 @@ export default function SelectMaintenancePresetModal() {
         {AVAILABLE_MAINTENANCE_PRESETS.map((preset) => (
           <View
             key={preset.id}
-            style={{
-              padding: 16,
-              borderRadius: 30,
-              marginBottom: 12,
-              backgroundColor: currentTheme.glassyCardBackground,
-              borderWidth: 1,
-              borderColor: currentTheme.glassyBorder,
-            }}
+            style={[
+              ui.layout.optionCard,
+              ui.shadows.floatingPill,
+              {
+                backgroundColor: currentTheme.SelectedBackground,
+                borderColor: theme.dark.glassyBorder,
+              },
+            ]}
           >
             <Text
-              style={[ui.typography.headerTitle, { color: currentTheme.text }]}
+              style={[
+                ui.typography.headerTitle,
+                { color: currentTheme.text, textAlign: "center" },
+              ]}
             >
               {preset.label}
             </Text>
             <Text
               style={[
                 ui.typography.subtitle,
-                { color: currentTheme.text, marginTop: 4 },
+                { color: currentTheme.text, textAlign: "center" },
               ]}
             >
               {preset.description}
@@ -126,11 +117,18 @@ export default function SelectMaintenancePresetModal() {
                 ui.controls.primaryButton,
                 {
                   backgroundColor: currentTheme.btnBackground,
+                  marginTop: 8,
                   opacity: saving ? 0.6 : 1,
                 },
               ]}
             >
-              <Text style={{ color: currentTheme.text, fontWeight: "bold" }}>
+              <Text
+                style={{
+                  color: currentTheme.text,
+                  fontWeight: "bold",
+                  fontSize: theme.spacing.medium,
+                }}
+              >
                 {saving ? "Loading Tasks..." : "Use Preset"}
               </Text>
             </Pressable>
@@ -142,7 +140,7 @@ export default function SelectMaintenancePresetModal() {
           onPress={handleCreateOwnPress}
           style={[
             ui.controls.primaryButton,
-            { backgroundColor: currentTheme.btnBackground, marginTop: 8 },
+            { backgroundColor: currentTheme.btnBackground },
           ]}
         >
           <Text
@@ -156,11 +154,13 @@ export default function SelectMaintenancePresetModal() {
           disabled={saving}
           onPress={() => router.back()}
           style={[
-            ui.controls.primaryButton,
-            { backgroundColor: currentTheme.navBackground, marginTop: 10 },
+            ui.controls.secondaryButton,
+            { backgroundColor: currentTheme.navBackground },
           ]}
         >
-          <Text style={[ui.typography.subtitle, { color: currentTheme.text }]}>
+          <Text
+            style={[ui.typography.headerTitle, { color: currentTheme.text }]}
+          >
             Skip For Now
           </Text>
         </Pressable>

@@ -274,6 +274,38 @@ export async function getServiceRecordsByVehicleId(
   );
 }
 
+// Delete an Attachment row by document_id (used if file/manifest persistence fails mid-flow)
+export async function deleteAttachmentById(documentId: number): Promise<void> {
+  const db = await initDatabase();
+  await db.runAsync(
+    `DELETE FROM Attachment
+     WHERE document_id = ?;`,
+    [documentId],
+  );
+}
+
+// Delete a service record and any attachments linked to it
+export async function deleteServiceRecordById(
+  serviceId: number,
+): Promise<void> {
+  const db = await initDatabase();
+  await db.runAsync(`DELETE FROM Attachment WHERE service_id = ?;`, [
+    serviceId,
+  ]);
+  await db.runAsync(`DELETE FROM ServiceRecord WHERE service_id = ?;`, [
+    serviceId,
+  ]);
+}
+
+// Delete a maintenance task and its scheduled notifications
+export async function deleteMaintenanceTaskById(taskId: number): Promise<void> {
+  const db = await initDatabase();
+  await db.runAsync(`DELETE FROM ScheduledNotification WHERE task_id = ?;`, [
+    taskId,
+  ]);
+  await db.runAsync(`DELETE FROM MaintenanceTask WHERE task_id = ?;`, [taskId]);
+}
+
 // VehicleHealth queries
 // Fetch the VehicleHealth row for a given vehicle_id (or null if none exists yet)
 export async function getVehicleHealthByVehicleId(
