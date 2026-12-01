@@ -7,12 +7,14 @@ import {
   ScrollView,
   useColorScheme,
 } from "react-native";
-import { useFocusEffect, Link } from "expo-router";
+import { useFocusEffect, Link, router } from "expo-router";
 import { theme, ui } from "@/constants/theme";
 import { VehicleProfile } from "@/models";
 import {
   prepareVehiclesScreenAsync,
   selectActiveVehicleForDashboard,
+  deleteVehicleProfileAsync,
+  getVehicleIdsNeedingTasksAsync,
 } from "@/controllers/VehicleController";
 
 export default function VehiclesScreen() {
@@ -21,28 +23,43 @@ export default function VehiclesScreen() {
 
   const [vehicles, setVehicles] = useState<VehicleProfile[]>([]);
   const [activeVehicleId, setActiveVehicleId] = useState<number | null>(null);
+  const [vehiclesMissingTasks, setVehiclesMissingTasks] = useState<number[]>(
+    [],
+  );
 
   const showPopup = (title: string, message: string) => {
     Alert.alert(title, message, [{ text: "OK" }]);
   };
 
+  const refreshVehiclesData = useCallback(async (isMounted?: () => boolean) => {
+    const res = await prepareVehiclesScreenAsync();
+    if (isMounted && !isMounted()) return;
+    if (!res.ok) {
+      showPopup("Database Error", res.error);
+      return;
+    }
+
+    setVehicles(res.data.vehicles);
+    setActiveVehicleId(res.data.activeVehicleId);
+
+    const missingRes = await getVehicleIdsNeedingTasksAsync(res.data.vehicles);
+    if (isMounted && !isMounted()) return;
+    if (!missingRes.ok) {
+      showPopup("Task Check Warning", missingRes.error);
+      return;
+    }
+
+    setVehiclesMissingTasks(missingRes.data);
+  }, []);
+
   useFocusEffect(
     useCallback(() => {
       let active = true;
-      (async () => {
-        const res = await prepareVehiclesScreenAsync();
-        if (!active) return;
-        if (!res.ok) {
-          showPopup("Database Error", res.error);
-          return;
-        }
-        setVehicles(res.data.vehicles);
-        setActiveVehicleId(res.data.activeVehicleId);
-      })();
+      void refreshVehiclesData(() => active);
       return () => {
         active = false;
       };
-    }, []),
+    }, [refreshVehiclesData]),
   );
 
   const onSelectActivePress = (vehicleId: number) => {
@@ -54,13 +71,47 @@ export default function VehiclesScreen() {
     setActiveVehicleId(res.data);
   };
 
+  const onDeleteVehiclePress = (item: VehicleProfile) => {
+    Alert.alert(
+      "Delete Vehicle",
+      `Remove ${item.year} ${item.make} ${item.model} (${item.registration})?`,
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Delete",
+          style: "destructive",
+          onPress: async () => {
+            const res = await deleteVehicleProfileAsync(item.vehicle_id);
+            if (!res.ok) {
+              showPopup("Delete Failed", res.error);
+              return;
+            }
+
+            await refreshVehiclesData();
+            showPopup(
+              "Vehicle Deleted",
+              `${item.year} ${item.make} ${item.model} (${item.registration}) removed.`,
+            );
+          },
+        },
+      ],
+    );
+  };
+
+  const onSetupTasksPress = (vehicleId: number) => {
+    router.push({
+      pathname: "/modals/select-maintenance-preset",
+      params: { vehicleId: String(vehicleId) },
+    });
+  };
+
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: currentTheme.background }}
       contentContainerStyle={{
         flexGrow: 1,
         paddingTop: 80,
-        paddingBottom: 20,
+        paddingBottom: 50,
         alignItems: "center",
       }}
       keyboardShouldPersistTaps="handled"
@@ -68,14 +119,12 @@ export default function VehiclesScreen() {
       <Text style={[ui.typography.title, { color: currentTheme.text }]}>
         Vehicles
       </Text>
+
       <View
-        style={{
-          backgroundColor: currentTheme.glassyBackground,
-          padding: 20,
-          width: "100%",
-          borderRadius: 100,
-          alignItems: "center",
-        }}
+        style={[
+          ui.layout.vehiclesContainer,
+          { backgroundColor: currentTheme.glassyBackground, paddingBottom: 50 },
+        ]}
       >
         <Link
           href="/modals/add-vehicle"
@@ -84,8 +133,10 @@ export default function VehiclesScreen() {
             {
               color: currentTheme.text,
               backgroundColor: currentTheme.btnBackground,
-              width: "50%",
               textAlign: "center",
+              width: "45%",
+              alignSelf: "flex-end",
+              marginHorizontal: 50,
             },
           ]}
         >
@@ -94,41 +145,100 @@ export default function VehiclesScreen() {
 
         {vehicles.map((item) => {
           const isSelected = item.vehicle_id === activeVehicleId;
+          const needsTasks = vehiclesMissingTasks.includes(item.vehicle_id);
+
           return (
             <View
               key={item.vehicle_id}
               style={[
-                ui.shadows.floatingPill,
+                ui.layout.vehicleCard,
+                isSelected ? ui.shadows.floatingPill : null,
                 {
-                  width: "100%",
-                  padding: 25,
-                  marginTop: 10,
                   backgroundColor: isSelected
-                    ? currentTheme.glassySelectedBackground
+                    ? currentTheme.SelectedBackground
                     : currentTheme.glassyCardBackground,
-                  borderRadius: 50,
+                  alignItems: "center",
                 },
               ]}
             >
-              <Text
-                style={[ui.typography.subtitle, { color: currentTheme.text }]}
-              >
-                {item.year} {item.make} {item.model} ({item.registration}) ·{" "}
-                {item.current_mileage} km
-              </Text>
+              <View>
+                <Text
+                  style={[
+                    ui.typography.headerTitle,
+                    { color: currentTheme.text },
+                  ]}
+                >
+                  {isSelected ? "Active · " : ""}
+                  {item.year} {item.make} {item.model}
+                </Text>
+                <Text
+                  style={[
+                    ui.typography.vehicleMeta,
+                    { color: currentTheme.text, marginTop: 2 },
+                  ]}
+                >
+                  {item.registration} · {item.current_mileage.toLocaleString()}{" "}
+                  km
+                </Text>
+              </View>
 
-              <View style={{ flexDirection: "row" }}>
+              <View style={ui.layout.vehicleActionsRow}>
                 <Pressable
                   onPress={() => onSelectActivePress(item.vehicle_id)}
                   style={[
-                    ui.controls.primaryButton,
+                    ui.controls.actionButton,
                     { backgroundColor: currentTheme.btnBackground },
                   ]}
                   accessibilityRole="button"
                   accessibilityLabel={`Select ${item.make} ${item.model} for dashboard`}
                 >
-                  <Text style={{ color: currentTheme.text }}>
-                    {isSelected ? "Selected" : "Set Active"}
+                  <Text
+                    style={[
+                      ui.typography.actionButtonText,
+                      { color: currentTheme.text },
+                    ]}
+                  >
+                    {isSelected ? "Active" : "Select"}
+                  </Text>
+                </Pressable>
+
+                {needsTasks && (
+                  <Pressable
+                    onPress={() => onSetupTasksPress(item.vehicle_id)}
+                    style={[
+                      ui.controls.actionButton,
+                      { backgroundColor: theme.colours.warning },
+                    ]}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Set up maintenance tasks for ${item.make} ${item.model}`}
+                  >
+                    <Text
+                      style={[
+                        ui.typography.actionButtonText,
+                        { color: theme.light.text },
+                      ]}
+                    >
+                      Set Up Tasks
+                    </Text>
+                  </Pressable>
+                )}
+
+                <Pressable
+                  onPress={() => onDeleteVehiclePress(item)}
+                  style={[
+                    ui.controls.actionButton,
+                    { backgroundColor: currentTheme.navBackground },
+                  ]}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Delete ${item.make} ${item.model}`}
+                >
+                  <Text
+                    style={[
+                      ui.typography.actionButtonText,
+                      { color: theme.colours.error },
+                    ]}
+                  >
+                    Delete
                   </Text>
                 </Pressable>
               </View>

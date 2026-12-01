@@ -9,9 +9,11 @@ import {
   getMaintenanceTasksByVehicleId,
   insertMaintenanceTasksBatch,
   insertVehicleProfile,
+  deleteVehicleProfile,
 } from "@/database/SQLiteDAL";
 import {
   ControllerResult,
+  getActiveVehicleId,
   setActiveVehicleId,
   resolveActiveVehicleAsync,
   initializeSessionAsync,
@@ -199,6 +201,38 @@ export async function needsInitialMaintenanceTasksAsync(
   }
 }
 
+// Return vehicle IDs that currently have zero maintenance tasks in SQLite
+export async function getVehicleIdsNeedingTasksAsync(
+  vehicles: VehicleProfile[],
+): Promise<ControllerResult<number[]>> {
+  try {
+    const results = await Promise.all(
+      vehicles.map(async (vehicle) => {
+        const check = await needsInitialMaintenanceTasksAsync(
+          vehicle.vehicle_id,
+        );
+        return { vehicleId: vehicle.vehicle_id, check };
+      }),
+    );
+
+    const failed = results.find((entry) => !entry.check.ok);
+    if (failed && !failed.check.ok) {
+      return { ok: false, error: failed.check.error };
+    }
+
+    const missingIds = results
+      .filter((entry) => entry.check.ok && entry.check.data)
+      .map((entry) => entry.vehicleId);
+
+    return { ok: true, data: missingIds };
+  } catch {
+    return {
+      ok: false,
+      error: "Could not check maintenance tasks for vehicles.",
+    };
+  }
+}
+
 // Load maintenance tasks for a vehicle from the selected JSON preset
 export async function applyMaintenancePresetToVehicleAsync(
   vehicleId: number,
@@ -267,12 +301,35 @@ export async function updateVehicleMileageAsync(
   throw new Error("TODO: implement updateVehicleMileageAsync");
 }
 
-// Delete a vehicle profile by ID (and clear activeVehicleId if it was active)
+// Delete a vehicle profile by ID and resolve a new active vehicle if it was active
 export async function deleteVehicleProfileAsync(
   vehicleId: number,
-): Promise<ControllerResult<void>> {
-  // TODO: Delete VehicleProfile via SQLiteDAL; if activeVehicleId === vehicleId, clear or fallback active vehicle
-  throw new Error("TODO: implement deleteVehicleProfileAsync");
+): Promise<ControllerResult<string>> {
+  if (!Number.isInteger(vehicleId) || vehicleId <= 0) {
+    return { ok: false, error: "Invalid vehicle ID." };
+  }
+
+  try {
+    await deleteVehicleProfile(vehicleId);
+
+    if (getActiveVehicleId() === vehicleId) {
+      setActiveVehicleId(null);
+      const nextActive = await resolveActiveVehicleAsync();
+      if (!nextActive.ok) {
+        return {
+          ok: true,
+          data: "Vehicle removed, though updating the active vehicle encountered an issue.",
+        };
+      }
+    }
+
+    return { ok: true, data: "Vehicle profile deleted." };
+  } catch {
+    return {
+      ok: false,
+      error: "Could not delete the vehicle profile from the database.",
+    };
+  }
 }
 
 // Load maintenance tasks linked to a specific vehicle (for detail/edit or task view)

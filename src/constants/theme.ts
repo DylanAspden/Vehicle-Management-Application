@@ -1,6 +1,18 @@
-import { Platform, StyleSheet } from "react-native";
+import { Dimensions, Platform, StyleSheet } from "react-native";
+
+const { width: screenWidth, height: screenHeight } = Dimensions.get("window");
+
+// True only for screens wider and taller than a phone (keeps landscape phones at phone scale)
+const isTabletLayout =
+  Math.min(screenWidth, screenHeight) >= 600 &&
+  screenWidth >= 768 &&
+  screenHeight >= 900;
+
+const scale = isTabletLayout ? 1.15 : 1;
 
 export const theme = {
+  isTabletLayout,
+  scale,
   spacing: {
     small: 8,
     medium: 16,
@@ -28,7 +40,7 @@ export const theme = {
     glassyBackground: "rgba(131, 216, 255, 0.33)",
     glassyBorder: "rgba(0, 26, 51, 0.88)",
     glassyCardBackground: "rgba(71, 197, 255, 0.2)",
-    glassySelectedBackground: "rgba(101, 206, 255, 0.2)",
+    SelectedBackground: "rgb(133, 216, 255)",
     glassyCardBorder: "rgba(15, 32, 55, 0.85)",
   },
   dark: {
@@ -42,20 +54,16 @@ export const theme = {
     glassyBackground: "rgba(0, 26, 51, 0.70)",
     glassyBorder: "rgba(180, 231, 255, 0.25)",
     glassyCardBackground: "rgba(22, 44, 75, 0.66)",
-    glassySelectedBackground: "rgba(40, 61, 90, 0.6)",
+    SelectedBackground: "rgb(40, 61, 90)",
     glassyCardBorder: "rgba(180, 231, 255, 0.22)",
   },
 };
 
 export const Fonts = Platform.select({
   ios: {
-    /** iOS `UIFontDescriptorSystemDesignDefault` */
     sans: "system-ui",
-    /** iOS `UIFontDescriptorSystemDesignSerif` */
     serif: "ui-serif",
-    /** iOS `UIFontDescriptorSystemDesignRounded` */
     rounded: "ui-rounded",
-    /** iOS `UIFontDescriptorSystemDesignMonospaced` */
     mono: "ui-monospace",
   },
   default: {
@@ -86,25 +94,52 @@ export const ui = {
       paddingBottom: theme.spacing.small,
       alignItems: "center",
     },
+    vehiclesContainer: {
+      width: "100%",
+      padding: theme.spacing.medium,
+      borderRadius: 100,
+      alignItems: "center",
+      gap: Math.round(12 * scale),
+    },
+    vehicleCard: {
+      width: "100%",
+      padding: Math.round(18 * scale),
+      borderRadius: theme.borderRadius.default,
+      gap: Math.round(12 * scale),
+    },
+    vehicleActionsRow: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: Math.round(8 * scale),
+    },
   }),
 
   typography: StyleSheet.create({
     title: {
-      fontSize: 24,
+      fontSize: Math.round(24 * scale),
       fontWeight: "bold",
       marginBottom: theme.spacing.small,
     },
     headerTitle: {
-      fontSize: 18,
+      fontSize: Math.round(18 * scale),
       fontWeight: "bold",
     },
     subtitle: {
-      fontSize: 16,
+      fontSize: Math.round(16 * scale),
+    },
+    vehicleMeta: {
+      fontSize: Math.round(14 * scale),
+      fontWeight: "600",
+      opacity: 0.82,
     },
     tabLabel: {
-      fontSize: 14,
+      fontSize: Math.round(15 * scale),
       marginTop: 2,
       paddingBottom: 2,
+    },
+    actionButtonText: {
+      fontSize: Math.round(15 * scale),
+      fontWeight: "700",
     },
   }),
 
@@ -114,7 +149,7 @@ export const ui = {
       shadowOffset: { width: 0, height: 6 },
       shadowOpacity: 0.18,
       shadowRadius: 12,
-      elevation: 6,
+      elevation: 8,
     },
   }),
 
@@ -125,7 +160,7 @@ export const ui = {
       justifyContent: "space-between",
       width: "100%",
       maxWidth: 900,
-      height: 60,
+      height: Math.round(60 * scale),
       paddingHorizontal: 6,
       borderRadius: theme.borderRadius.default,
       borderWidth: 1.5,
@@ -158,9 +193,9 @@ export const ui = {
     },
     LinkButton: {
       margin: 10,
-      fontSize: 16,
+      fontSize: Math.round(16 * scale),
       fontWeight: "bold",
-      padding: 15,
+      padding: Math.round(15 * scale),
       borderRadius: theme.borderRadius.default,
     },
     HeaderButton: {
@@ -176,10 +211,19 @@ export const ui = {
     },
     primaryButton: {
       marginTop: theme.spacing.large,
-      minHeight: 48,
-      minWidth: 160,
-      paddingVertical: 12,
+      minHeight: Math.round(48 * scale),
+      minWidth: Math.round(160 * scale),
+      paddingVertical: Math.round(12 * scale),
       paddingHorizontal: theme.spacing.large,
+      borderRadius: theme.borderRadius.default,
+      justifyContent: "center",
+      alignItems: "center",
+    },
+    actionButton: {
+      minHeight: Math.round(36 * scale),
+      width: Math.round(120 * scale),
+      paddingVertical: Math.round(8 * scale),
+      paddingHorizontal: Math.round(14 * scale),
       borderRadius: theme.borderRadius.default,
       justifyContent: "center",
       alignItems: "center",

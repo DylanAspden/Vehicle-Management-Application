@@ -166,6 +166,16 @@ export async function updateVehicleMileage(
   );
 }
 
+// Delete a VehicleProfile row by vehicle_id
+export async function deleteVehicleProfile(vehicleId: number): Promise<void> {
+  const db = await initDatabase();
+  await db.runAsync(
+    `DELETE FROM VehicleProfile
+     WHERE vehicle_id = ?;`,
+    [vehicleId],
+  );
+}
+
 // MaintenanceTask Queries
 // Insert a single MaintenanceTask and return it with its generated task_id
 export async function insertMaintenanceTask(
