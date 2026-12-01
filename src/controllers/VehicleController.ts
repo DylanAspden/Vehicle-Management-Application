@@ -292,15 +292,6 @@ export async function updateVehicleProfileAsync(
   throw new Error("TODO: implement updateVehicleProfileAsync");
 }
 
-// Update odometer mileage for a specific vehicle
-export async function updateVehicleMileageAsync(
-  vehicleId: number,
-  currentMileage: number,
-): Promise<ControllerResult<number>> {
-  // TODO: Validate mileage >= 0, call updateVehicleMileage(vehicleId, currentMileage), and return updated mileage
-  throw new Error("TODO: implement updateVehicleMileageAsync");
-}
-
 // Delete a vehicle profile by ID and resolve a new active vehicle if it was active
 export async function deleteVehicleProfileAsync(
   vehicleId: number,
