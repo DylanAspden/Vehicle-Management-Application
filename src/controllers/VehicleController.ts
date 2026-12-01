@@ -17,6 +17,7 @@ import {
   setActiveVehicleId,
   resolveActiveVehicleAsync,
   initializeSessionAsync,
+  deselectVehicle,
 } from "./AppSessionController";
 import defaultTaskPreset from "@/maintenancePresets/defaultMaintenanceTasks.json";
 
@@ -273,6 +274,12 @@ export function selectActiveVehicleForDashboard(
   }
   setActiveVehicleId(vehicleId);
   return { ok: true, data: vehicleId };
+}
+
+// Deselect the currently active vehicle so no vehicle is loaded on the Dashboard
+export function clearActiveVehicleForDashboard(): ControllerResult<null> {
+  deselectVehicle();
+  return { ok: true, data: null };
 }
 
 // Fetch a single vehicle profile by ID (for the detail/edit screen)

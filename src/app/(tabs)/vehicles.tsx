@@ -15,6 +15,7 @@ import {
   selectActiveVehicleForDashboard,
   deleteVehicleProfileAsync,
   getVehicleIdsNeedingTasksAsync,
+  clearActiveVehicleForDashboard,
 } from "@/controllers/VehicleController";
 
 export default function VehiclesScreen() {
@@ -63,6 +64,16 @@ export default function VehiclesScreen() {
   );
 
   const onSelectActivePress = (vehicleId: number) => {
+    if (vehicleId === activeVehicleId) {
+      const res = clearActiveVehicleForDashboard();
+      if (!res.ok) {
+        showPopup("Deselection Failed", res.error);
+        return;
+      }
+      setActiveVehicleId(null);
+      return;
+    }
+
     const res = selectActiveVehicleForDashboard(vehicleId);
     if (!res.ok) {
       showPopup("Selection Failed", res.error);
@@ -198,7 +209,7 @@ export default function VehiclesScreen() {
                       { color: currentTheme.text },
                     ]}
                   >
-                    {isSelected ? "Active" : "Select"}
+                    {isSelected ? "Deselect" : "Select"}
                   </Text>
                 </Pressable>
 

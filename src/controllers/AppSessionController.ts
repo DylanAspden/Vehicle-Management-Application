@@ -33,31 +33,35 @@ export function getActiveVehicleId(): number | null {
   return activeVehicleId;
 }
 
-// Resolve the active VehicleProfile (matching activeVehicleId or falling back to first vehicle)
+// Resolve the active VehicleProfile (only when explicitly selected; returns null otherwise)
 export async function resolveActiveVehicleAsync(): Promise<
   ControllerResult<VehicleProfile | null>
 > {
   try {
+    if (activeVehicleId === null) {
+      return { ok: true, data: null };
+    }
+
     const vehicles = await getAllVehicleProfiles();
-    if (vehicles.length === 0) {
+    const matched = vehicles.find((v) => v.vehicle_id === activeVehicleId);
+
+    if (!matched) {
       activeVehicleId = null;
       return { ok: true, data: null };
     }
 
-    const matched =
-      activeVehicleId !== null
-        ? vehicles.find((v) => v.vehicle_id === activeVehicleId)
-        : undefined;
-
-    const resolved = matched ?? vehicles[0];
-    activeVehicleId = resolved.vehicle_id;
-    return { ok: true, data: resolved };
+    return { ok: true, data: matched };
   } catch {
     return {
       ok: false,
       error: "Could not load the active vehicle profile.",
     };
   }
+}
+
+// Deselect the current selected vehicle profile
+export function deselectVehicle(): void {
+  setActiveVehicleId(null);
 }
 
 // Trigger algorithm/health recalculation for a vehicle when session or data changes

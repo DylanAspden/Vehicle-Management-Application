@@ -10,6 +10,7 @@ import {
   VehicleProfile,
 } from "@/models";
 import {
+  getAllVehicleProfiles,
   getAttachmentsByServiceId,
   getMaintenanceTasksByVehicleId,
   getScheduledNotificationsByTaskId,
@@ -130,7 +131,7 @@ export async function getVehicleServiceHistoryAsync(
   }
 }
 
-// Validate and update odometer mileage for a specific vehicle
+// Validate and update odometer mileage for a specific vehicle (must be strictly greater than current mileage)
 export async function updateVehicleMileageAsync(
   vehicleId: number,
   currentMileage: number,
@@ -150,6 +151,20 @@ export async function updateVehicleMileageAsync(
   const roundedMileage = Math.round(parsedMileage);
 
   try {
+    const vehicles = await getAllVehicleProfiles();
+    const existing = vehicles.find((v) => v.vehicle_id === vehicleId);
+
+    if (!existing) {
+      return { ok: false, error: "Vehicle profile could not be found." };
+    }
+
+    if (roundedMileage <= existing.current_mileage) {
+      return {
+        ok: false,
+        error: `New mileage must be greater than the current reading (${existing.current_mileage.toLocaleString()} km).`,
+      };
+    }
+
     await updateVehicleMileage(vehicleId, roundedMileage);
     return { ok: true, data: roundedMileage };
   } catch {
