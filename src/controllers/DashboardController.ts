@@ -174,6 +174,7 @@ export async function updateVehicleMileageAsync(
     }
 
     await updateVehicleMileage(vehicleId, roundedMileage);
+    await refreshVehicleAnalyticsAsync(vehicleId);
     return { ok: true, data: roundedMileage };
   } catch {
     return {
@@ -188,7 +189,14 @@ export function validateServiceRecordInput(
   input: NewServiceRecord,
 ): ControllerResult<NewServiceRecord> {
   const vehicleId = Number(input.vehicle_id);
-  const taskId = Number(input.task_id);
+  const rawTaskIds = Array.isArray(input.task_ids) ? input.task_ids : [];
+  const taskIds = Array.from(
+    new Set(
+      rawTaskIds
+        .map((id) => Number(id))
+        .filter((id) => Number.isInteger(id) && id > 0),
+    ),
+  );
   const serviceMileage = Number(input.service_mileage);
   const completionDate = String(input.completion_date ?? "").trim();
   const serviceNotes = String(input.service_notes ?? "").trim();
@@ -200,8 +208,11 @@ export function validateServiceRecordInput(
     };
   }
 
-  if (!Number.isInteger(taskId) || taskId <= 0) {
-    return { ok: false, error: "Select a maintenance task for this service." };
+  if (taskIds.length === 0) {
+    return {
+      ok: false,
+      error: "Select at least one maintenance task for this service.",
+    };
   }
 
   if (!completionDate || Number.isNaN(Date.parse(completionDate))) {
@@ -219,18 +230,12 @@ export function validateServiceRecordInput(
     ok: true,
     data: {
       vehicle_id: vehicleId,
-      task_id: taskId,
+      task_ids: taskIds,
       completion_date: completionDate,
       service_mileage: Math.round(serviceMileage),
       service_notes: serviceNotes,
     },
   };
-}
-
-export interface LoggedServiceResult {
-  serviceRecord: ServiceRecord;
-  attachment: Attachment | null;
-  updatedMileage: number | null;
 }
 
 export interface LoggedServiceResult {
@@ -286,7 +291,7 @@ export async function logCompletedServiceAsync(
           attachmentFile,
           {
             vehicleId: cleanInput.vehicle_id,
-            taskId: cleanInput.task_id,
+            taskId: cleanInput.task_ids[0],
             serviceId: serviceRecord.service_id,
           },
         );
@@ -325,7 +330,7 @@ export async function logCompletedServiceAsync(
       updatedMileage = cleanInput.service_mileage;
     }
 
-    // TODO: Wire refreshVehicleAnalyticsAsync(cleanInput.vehicle_id) once health engine is ready
+    await refreshVehicleAnalyticsAsync(cleanInput.vehicle_id);
 
     return {
       ok: true,
@@ -348,32 +353,56 @@ export async function logCompletedServiceAsync(
 export async function recalculateActiveVehicleHealthAsync(
   vehicleId: number,
 ): Promise<ControllerResult<VehicleHealth | null>> {
-  // TODO: Trigger refreshVehicleAnalyticsAsync(vehicleId) and fetch updated VehicleHealth via DAL
-  throw new Error("TODO: implement recalculateActiveVehicleHealthAsync");
+  if (!Number.isInteger(vehicleId) || vehicleId <= 0) {
+    return { ok: false, error: "Invalid vehicle selected for health check." };
+  }
+
+  try {
+    const refreshRes = await refreshVehicleAnalyticsAsync(vehicleId);
+    if (!refreshRes.ok) {
+      return { ok: false, error: refreshRes.error };
+    }
+
+    const health = await getVehicleHealthByVehicleId(vehicleId);
+    return { ok: true, data: health };
+  } catch {
+    return {
+      ok: false,
+      error: "Could not recalculate vehicle health.",
+    };
+  }
 }
 
 // Load attachments linked to a specific service record
 export async function getServiceAttachmentsAsync(
   serviceId: number,
 ): Promise<ControllerResult<Attachment[]>> {
-  // TODO: Call getAttachmentsByServiceId(serviceId) wrapped in ControllerResult
-  throw new Error("TODO: implement getServiceAttachmentsAsync");
+  if (!Number.isInteger(serviceId) || serviceId <= 0) {
+    return { ok: false, error: "Invalid service record selected." };
+  }
+
+  try {
+    const attachments = await getAttachmentsByServiceId(serviceId);
+    return { ok: true, data: attachments };
+  } catch {
+    return {
+      ok: false,
+      error: "Could not load attachments for this service record.",
+    };
+  }
 }
 
-// Fetch scheduled notifications/triggers for a maintenance task
+// Deferred notification helpers (kept stubbed until notification scheduling is added)
 export async function getTaskNotificationsAsync(
-  taskId: number,
+  _taskId: number,
 ): Promise<ControllerResult<ScheduledNotification[]>> {
-  // TODO: Call getScheduledNotificationsByTaskId(taskId) wrapped in ControllerResult
-  throw new Error("TODO: implement getTaskNotificationsAsync");
+  return { ok: true, data: [] };
 }
 
-// Record a scheduled notification trigger for a maintenance task
 export async function createTaskNotificationAsync(
-  notification: NewScheduledNotification,
+  _notification: NewScheduledNotification,
 ): Promise<ControllerResult<ScheduledNotification>> {
-  // TODO: Validate trigger date/mileage and call insertScheduledNotification(notification)
-  throw new Error("TODO: implement createTaskNotificationAsync");
+  throw new Error("Notification scheduling deferred.");
 }
 
 // Delete a service record (and clean up any linked local attachment files)
@@ -396,8 +425,9 @@ export async function deleteServiceRecordAsync(
 
     await deleteServiceRecordById(serviceId);
 
-    // TODO: Wire refreshVehicleAnalyticsAsync(vehicleId) once health engine is ready
-    void vehicleId;
+    if (vehicleId && Number.isInteger(vehicleId) && vehicleId > 0) {
+      await refreshVehicleAnalyticsAsync(vehicleId);
+    }
 
     return { ok: true, data: undefined };
   } catch {
@@ -417,8 +447,9 @@ export async function deleteMaintenanceTaskAsync(
   try {
     await deleteMaintenanceTaskById(taskId);
 
-    // TODO: Wire refreshVehicleAnalyticsAsync(vehicleId) once health engine is ready
-    void vehicleId;
+    if (vehicleId && Number.isInteger(vehicleId) && vehicleId > 0) {
+      await refreshVehicleAnalyticsAsync(vehicleId);
+    }
 
     return { ok: true, data: undefined };
   } catch {

@@ -8,6 +8,7 @@ import {
   ScrollView,
   useColorScheme,
   TextInput,
+  KeyboardAvoidingView,
 } from "react-native";
 import { useFocusEffect, Link, router } from "expo-router";
 import { theme, ui } from "@/constants/theme";
@@ -17,6 +18,7 @@ import {
   prepareDashboardScreenAsync,
   updateVehicleMileageAsync,
 } from "@/controllers/DashboardController";
+import { evaluateMaintenanceTask } from "@/engine/MaintenanceTask";
 
 export default function DashboardScreen() {
   const colorScheme = useColorScheme();
@@ -144,12 +146,101 @@ export default function DashboardScreen() {
 
   if (!isLoading && !overview.vehicle) {
     return (
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+        <ScrollView
+          style={{ flex: 1, backgroundColor: currentTheme.background }}
+          contentContainerStyle={{
+            flexGrow: 1,
+            paddingTop: 80,
+            paddingBottom: 20,
+            alignItems: "center",
+          }}
+          keyboardShouldPersistTaps="handled"
+        >
+          <Text style={[ui.typography.title, { color: currentTheme.text }]}>
+            Dashboard
+          </Text>
+
+          <View
+            style={[
+              ui.layout.vehiclesContainer,
+              {
+                backgroundColor: currentTheme.glassyBackground,
+                paddingVertical: 50,
+              },
+            ]}
+          >
+            <View
+              style={[
+                ui.layout.vehicleCard,
+                {
+                  backgroundColor: currentTheme.glassyCardBackground,
+                  alignItems: "center",
+                },
+              ]}
+            >
+              <Text
+                style={[
+                  ui.typography.headerTitle,
+                  { color: currentTheme.text, textAlign: "center" },
+                ]}
+              >
+                No Active Vehicle Selected
+              </Text>
+              <Text
+                style={[
+                  ui.typography.subtitle,
+                  { color: currentTheme.text, textAlign: "center" },
+                ]}
+              >
+                Add a vehicle profile or select one from the Vehicles tab to
+                view maintenance reminders, health scores, and service logs.
+              </Text>
+
+              <View style={ui.layout.vehicleActionsRow}>
+                <Link
+                  href="/modals/add-vehicle"
+                  style={[
+                    ui.controls.LinkButton,
+                    {
+                      color: currentTheme.text,
+                      backgroundColor: currentTheme.btnBackground,
+                      textAlign: "center",
+                    },
+                  ]}
+                >
+                  Add Vehicle
+                </Link>
+
+                <Link
+                  href="/vehicles"
+                  style={[
+                    ui.controls.LinkButton,
+                    {
+                      color: currentTheme.text,
+                      backgroundColor: currentTheme.navBackground,
+                      textAlign: "center",
+                    },
+                  ]}
+                >
+                  Go to Vehicles
+                </Link>
+              </View>
+            </View>
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    );
+  }
+
+  return (
+    <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
       <ScrollView
         style={{ flex: 1, backgroundColor: currentTheme.background }}
         contentContainerStyle={{
           flexGrow: 1,
           paddingTop: 80,
-          paddingBottom: 50,
+          paddingBottom: 20,
           alignItems: "center",
         }}
         keyboardShouldPersistTaps="handled"
@@ -163,167 +254,265 @@ export default function DashboardScreen() {
             ui.layout.vehiclesContainer,
             {
               backgroundColor: currentTheme.glassyBackground,
-              paddingVertical: 50,
+              paddingVertical: 40,
             },
           ]}
         >
-          <View
-            style={[
-              ui.layout.vehicleCard,
-              {
-                backgroundColor: currentTheme.glassyCardBackground,
-                alignItems: "center",
-              },
-            ]}
-          >
-            <Text
+          {overview.vehicle && (
+            <View
               style={[
-                ui.typography.headerTitle,
-                { color: currentTheme.text, textAlign: "center" },
+                ui.layout.vehicleCard,
+                ui.shadows.floatingPill,
+                {
+                  backgroundColor: currentTheme.SelectedBackground,
+                  borderWidth: 1,
+                  borderColor: theme.dark.glassyCardBorder,
+                  alignItems: "center",
+                },
               ]}
             >
-              No Active Vehicle Selected
-            </Text>
-            <Text
-              style={[
-                ui.typography.subtitle,
-                { color: currentTheme.text, textAlign: "center" },
-              ]}
-            >
-              Add a vehicle profile or select one from the Vehicles tab to view
-              maintenance reminders, health scores, and service logs.
-            </Text>
-
-            <View style={ui.layout.vehicleActionsRow}>
-              <Link
-                href="/modals/add-vehicle"
+              <Text
                 style={[
-                  ui.controls.LinkButton,
+                  ui.typography.title,
                   {
                     color: currentTheme.text,
-                    backgroundColor: currentTheme.btnBackground,
+                    textTransform: "capitalize",
                     textAlign: "center",
                   },
                 ]}
               >
-                Add Vehicle
-              </Link>
+                Vehicle Health Overview
+              </Text>
 
-              <Link
-                href="/vehicles"
+              <Text
                 style={[
-                  ui.controls.LinkButton,
+                  ui.typography.title,
                   {
                     color: currentTheme.text,
-                    backgroundColor: currentTheme.navBackground,
-                    textAlign: "center",
+                    fontSize: Math.round(36 * theme.scale),
+                    marginBottom: 0,
                   },
                 ]}
               >
-                Go to Vehicles
-              </Link>
+                {overview.health
+                  ? `${overview.health.current_score} / 100`
+                  : "-- / 100"}
+              </Text>
+
+              <Text
+                style={[
+                  ui.typography.headerTitle,
+                  { color: currentTheme.text, textAlign: "center" },
+                ]}
+              >
+                {overview.health
+                  ? overview.health.condition_label
+                  : "Health Engine Pending"}
+              </Text>
+
+              <Text
+                style={[
+                  ui.typography.subtitle,
+                  {
+                    color: currentTheme.text,
+                    textAlign: "center",
+                    opacity: 0.85,
+                  },
+                ]}
+              >
+                {overview.health
+                  ? `Last updated: ${overview.health.last_calculated}`
+                  : `${overview.tasks.length} maintenance tasks configured · ${overview.recentServices.length} services logged`}
+              </Text>
             </View>
-          </View>
-        </View>
-      </ScrollView>
-    );
-  }
+          )}
 
-  return (
-    <ScrollView
-      style={{ flex: 1, backgroundColor: currentTheme.background }}
-      contentContainerStyle={{
-        flexGrow: 1,
-        paddingTop: 80,
-        paddingBottom: 90,
-        alignItems: "center",
-      }}
-      keyboardShouldPersistTaps="handled"
-    >
-      <Text style={[ui.typography.title, { color: currentTheme.text }]}>
-        Dashboard
-      </Text>
+          {overview.vehicle && (
+            <>
+              <View
+                style={[
+                  ui.layout.vehicleCard,
+                  {
+                    backgroundColor: currentTheme.glassyCardBackground,
+                    borderWidth: 1,
+                    borderColor: theme.dark.glassyCardBorder,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    ui.typography.title,
+                    {
+                      color: currentTheme.text,
+                      textAlign: "center",
+                    },
+                  ]}
+                >
+                  {overview.vehicle.year} {overview.vehicle.make}{" "}
+                  {overview.vehicle.model}
+                </Text>
 
-      <View
-        style={[
-          ui.layout.vehiclesContainer,
-          {
-            backgroundColor: currentTheme.glassyBackground,
-            paddingVertical: 40,
-          },
-        ]}
-      >
-        {overview.vehicle && (
-          <View
-            style={[
-              ui.layout.vehicleCard,
-              ui.shadows.floatingPill,
-              {
-                backgroundColor: currentTheme.SelectedBackground,
-                borderWidth: 1,
-                borderColor: theme.dark.glassyCardBorder,
-                alignItems: "center",
-              },
-            ]}
-          >
-            <Text
+                <Text
+                  style={[
+                    ui.typography.headerTitle,
+                    {
+                      color: currentTheme.text,
+                      marginTop: 2,
+                      textAlign: "center",
+                    },
+                  ]}
+                >
+                  Rego: {overview.vehicle.registration} · Current:{" "}
+                  {overview.vehicle.current_mileage.toLocaleString()} km
+                </Text>
+              </View>
+
+              <View
+                style={{
+                  marginTop: theme.spacing.small,
+                  gap: theme.spacing.small,
+                  width: "65%",
+                }}
+              >
+                <TextInput
+                  placeholder="Update odometer (km)"
+                  placeholderTextColor={currentTheme.tabInactive}
+                  value={mileageInput}
+                  onChangeText={setMileageInput}
+                  keyboardType="number-pad"
+                  style={{
+                    width: "100%",
+                    paddingVertical: 12,
+                    paddingHorizontal: 18,
+                    borderRadius: theme.borderRadius.default,
+                    backgroundColor: currentTheme.navBackground,
+                    color: currentTheme.text,
+                    fontSize: Math.round(16 * theme.scale),
+                  }}
+                />
+
+                <Pressable
+                  onPress={onSaveMileagePress}
+                  disabled={savingMileage}
+                  style={[
+                    ui.controls.primaryButton,
+                    {
+                      marginTop: 0,
+                      backgroundColor: currentTheme.btnBackground,
+                      opacity: savingMileage ? 0.6 : 1,
+                    },
+                  ]}
+                  accessibilityRole="button"
+                  accessibilityLabel="Save updated vehicle mileage"
+                >
+                  <Text
+                    style={[
+                      ui.typography.actionButtonText,
+                      { color: currentTheme.text },
+                    ]}
+                  >
+                    {savingMileage ? "Saving..." : "Save Mileage"}
+                  </Text>
+                </Pressable>
+              </View>
+            </>
+          )}
+
+          {overview.vehicle && (
+            <View
               style={[
-                ui.typography.title,
+                ui.layout.vehicleCard,
                 {
-                  color: currentTheme.text,
-                  textTransform: "capitalize",
-                  textAlign: "center",
+                  backgroundColor: currentTheme.glassyCardBackground,
+                  borderWidth: 1,
+                  borderColor: theme.dark.glassyCardBorder,
+                  paddingHorizontal: 20,
+                  paddingVertical: 40,
                 },
               ]}
             >
-              Vehicle Health Overview
-            </Text>
+              <Text
+                style={[
+                  ui.typography.title,
+                  { color: currentTheme.text, textAlign: "center" },
+                ]}
+              >
+                Maintenance Tasks & Reminders
+              </Text>
 
-            <Text
-              style={[
-                ui.typography.title,
-                {
-                  color: currentTheme.text,
-                  fontSize: Math.round(36 * theme.scale),
-                  marginBottom: 0,
-                },
-              ]}
-            >
-              {overview.health
-                ? `${overview.health.current_score} / 100`
-                : "-- / 100"}
-            </Text>
+              {overview.tasks.length === 0 ? (
+                <Text
+                  style={[
+                    ui.typography.subtitle,
+                    {
+                      color: currentTheme.text,
+                      textAlign: "center",
+                      opacity: 0.85,
+                    },
+                  ]}
+                >
+                  No maintenance tasks configured for this vehicle yet.
+                </Text>
+              ) : (
+                <View style={{ gap: theme.spacing.small }}>
+                  {overview.tasks.map((task) => {
+                    const evaluated = evaluateMaintenanceTask(
+                      overview.vehicle!,
+                      task,
+                      overview.recentServices,
+                    );
 
-            <Text
-              style={[
-                ui.typography.headerTitle,
-                { color: currentTheme.text, textAlign: "center" },
-              ]}
-            >
-              {overview.health
-                ? overview.health.condition_label
-                : "Health Engine Pending"}
-            </Text>
+                    return (
+                      <View
+                        key={task.task_id}
+                        style={{
+                          padding: theme.spacing.large,
+                          borderRadius: theme.borderRadius.default,
+                          backgroundColor: currentTheme.navBackground,
+                          gap: 5,
+                        }}
+                      >
+                        <Text
+                          style={[
+                            ui.typography.headerTitle,
+                            { color: currentTheme.text },
+                          ]}
+                        >
+                          {task.task_name} · {evaluated.status}
+                        </Text>
 
-            <Text
-              style={[
-                ui.typography.subtitle,
-                {
-                  color: currentTheme.text,
-                  textAlign: "center",
-                  opacity: 0.85,
-                },
-              ]}
-            >
-              {overview.health
-                ? `Last updated: ${overview.health.last_calculated}`
-                : `${overview.tasks.length} maintenance tasks configured · ${overview.recentServices.length} services logged`}
-            </Text>
-          </View>
-        )}
+                        <Text
+                          style={[
+                            ui.typography.subtitle,
+                            { color: currentTheme.text },
+                          ]}
+                        >
+                          Every {task.distance_interval.toLocaleString()} km ·
+                          Every {task.time_interval} mo · Priority{" "}
+                          {task.priority}/5
+                        </Text>
 
-        {overview.vehicle && (
-          <>
+                        <Text
+                          style={[
+                            ui.typography.vehicleMeta,
+                            { color: currentTheme.text, opacity: 0.8 },
+                          ]}
+                        >
+                          Next due: {evaluated.nextDueMileage.toLocaleString()}{" "}
+                          km · {evaluated.nextDueDate}
+                          {evaluated.overdueFactor > 0
+                            ? ` · Overdue ×${evaluated.overdueFactor}`
+                            : ""}
+                        </Text>
+                      </View>
+                    );
+                  })}
+                </View>
+              )}
+            </View>
+          )}
+
+          {overview.vehicle && (
             <View
               style={[
                 ui.layout.vehicleCard,
@@ -337,353 +526,191 @@ export default function DashboardScreen() {
               <Text
                 style={[
                   ui.typography.title,
-                  {
-                    color: currentTheme.text,
-                    textAlign: "center",
-                  },
+                  { color: currentTheme.text, textAlign: "center" },
                 ]}
               >
-                {overview.vehicle.year} {overview.vehicle.make}{" "}
-                {overview.vehicle.model}
+                Service Records
               </Text>
 
-              <Text
+              <View
                 style={[
-                  ui.typography.headerTitle,
-                  {
-                    color: currentTheme.text,
-                    marginTop: 2,
-                    textAlign: "center",
-                  },
+                  ui.layout.vehicleActionsRow,
+                  { justifyContent: "center" },
                 ]}
               >
-                Rego: {overview.vehicle.registration} · Current:{" "}
-                {overview.vehicle.current_mileage.toLocaleString()} km
-              </Text>
-            </View>
-
-            <View
-              style={{
-                marginTop: theme.spacing.small,
-                gap: theme.spacing.small,
-                width: "65%",
-              }}
-            >
-              <TextInput
-                placeholder="Update odometer (km)"
-                placeholderTextColor={currentTheme.tabInactive}
-                value={mileageInput}
-                onChangeText={setMileageInput}
-                keyboardType="number-pad"
-                style={{
-                  width: "100%",
-                  paddingVertical: 12,
-                  paddingHorizontal: 18,
-                  borderRadius: theme.borderRadius.default,
-                  backgroundColor: currentTheme.navBackground,
-                  color: currentTheme.text,
-                  fontSize: Math.round(16 * theme.scale),
-                }}
-              />
-
-              <Pressable
-                onPress={onSaveMileagePress}
-                disabled={savingMileage}
-                style={[
-                  ui.controls.primaryButton,
-                  {
-                    marginTop: 0,
-                    backgroundColor: currentTheme.btnBackground,
-                    opacity: savingMileage ? 0.6 : 1,
-                  },
-                ]}
-                accessibilityRole="button"
-                accessibilityLabel="Save updated vehicle mileage"
-              >
-                <Text
+                <Pressable
+                  onPress={() =>
+                    router.push({
+                      pathname: "/modals/log-service",
+                      params: {
+                        vehicleId: String(overview.vehicle!.vehicle_id),
+                      },
+                    })
+                  }
                   style={[
-                    ui.typography.actionButtonText,
-                    { color: currentTheme.text },
+                    ui.controls.actionButton,
+                    { backgroundColor: currentTheme.btnBackground },
                   ]}
+                  accessibilityRole="button"
+                  accessibilityLabel="Add new service record"
                 >
-                  {savingMileage ? "Saving..." : "Save Mileage"}
-                </Text>
-              </Pressable>
-            </View>
-          </>
-        )}
-
-        {/* 
-        TODO: Future addition only show the top 4 tasks and add a 
-        expo page controller to prevent overcrowded dashboard 
-        */}
-
-        {overview.vehicle && (
-          <View
-            style={[
-              ui.layout.vehicleCard,
-              {
-                backgroundColor: currentTheme.glassyCardBackground,
-                borderWidth: 1,
-                borderColor: theme.dark.glassyCardBorder,
-                paddingHorizontal: 20,
-                paddingVertical: 40,
-              },
-            ]}
-          >
-            <Text
-              style={[
-                ui.typography.title,
-                { color: currentTheme.text, textAlign: "center" },
-              ]}
-            >
-              Maintenance Tasks & Reminders
-            </Text>
-
-            {overview.tasks.length === 0 ? (
-              <Text
-                style={[
-                  ui.typography.subtitle,
-                  {
-                    color: currentTheme.text,
-                    textAlign: "center",
-                    opacity: 0.85,
-                  },
-                ]}
-              >
-                No maintenance tasks configured for this vehicle yet.
-              </Text>
-            ) : (
-              <View style={{ gap: theme.spacing.small }}>
-                {overview.tasks.map((task) => (
-                  <View
-                    key={task.task_id}
-                    style={{
-                      padding: theme.spacing.large,
-                      borderRadius: theme.borderRadius.default,
-                      backgroundColor: currentTheme.navBackground,
-                      gap: 5,
-                    }}
+                  <Text
+                    style={[
+                      ui.typography.actionButtonText,
+                      { color: currentTheme.text },
+                    ]}
                   >
-                    <Text
-                      style={[
-                        ui.typography.headerTitle,
-                        { color: currentTheme.text },
-                      ]}
-                    >
-                      {task.task_name}
-                    </Text>
+                    Add Record
+                  </Text>
+                </Pressable>
 
-                    <Text
-                      style={[
-                        ui.typography.subtitle,
-                        { color: currentTheme.text },
-                      ]}
-                    >
-                      Every {task.distance_interval.toLocaleString()} km · Every{" "}
-                      {task.time_interval} mo · Priority {task.priority}/5
-                    </Text>
-
-                    <Text
-                      style={[
-                        ui.typography.vehicleMeta,
-                        { color: currentTheme.text, opacity: 0.75 },
-                      ]}
-                    >
-                      Status: Awaiting health engine
-                    </Text>
-                  </View>
-                ))}
+                <Pressable
+                  onPress={() =>
+                    showPopup(
+                      "All Service Records",
+                      "Full service history modal is coming soon.",
+                    )
+                  }
+                  style={[
+                    ui.controls.actionButton,
+                    { backgroundColor: currentTheme.navBackground },
+                  ]}
+                  accessibilityRole="button"
+                  accessibilityLabel="View all service records"
+                >
+                  <Text
+                    style={[
+                      ui.typography.actionButtonText,
+                      { color: currentTheme.text },
+                    ]}
+                  >
+                    View All
+                  </Text>
+                </Pressable>
               </View>
-            )}
-          </View>
-        )}
 
-        {overview.vehicle && (
-          <View
-            style={[
-              ui.layout.vehicleCard,
-              {
-                backgroundColor: currentTheme.glassyCardBackground,
-                borderWidth: 1,
-                borderColor: theme.dark.glassyCardBorder,
-              },
-            ]}
-          >
-            <Text
-              style={[
-                ui.typography.title,
-                { color: currentTheme.text, textAlign: "center" },
-              ]}
-            >
-              Service Records
-            </Text>
-
-            <View
-              style={[
-                ui.layout.vehicleActionsRow,
-                { justifyContent: "center" },
-              ]}
-            >
-              <Pressable
-                onPress={() =>
-                  router.push({
-                    pathname: "/modals/log-service",
-                    params: { vehicleId: String(overview.vehicle!.vehicle_id) },
-                  })
-                }
-                style={[
-                  ui.controls.actionButton,
-                  { backgroundColor: currentTheme.btnBackground },
-                ]}
-                accessibilityRole="button"
-                accessibilityLabel="Add new service record"
-              >
+              {overview.recentServices.length === 0 ? (
                 <Text
                   style={[
-                    ui.typography.actionButtonText,
-                    { color: currentTheme.text },
+                    ui.typography.subtitle,
+                    {
+                      color: currentTheme.text,
+                      textAlign: "center",
+                      opacity: 0.85,
+                    },
                   ]}
                 >
-                  Add Record
+                  No service records logged yet.
                 </Text>
-              </Pressable>
-
-              <Pressable
-                onPress={() =>
-                  showPopup(
-                    "All Service Records",
-                    "Full service history modal is coming soon.",
-                  )
-                }
-                style={[
-                  ui.controls.actionButton,
-                  { backgroundColor: currentTheme.navBackground },
-                ]}
-                accessibilityRole="button"
-                accessibilityLabel="View all service records"
-              >
-                <Text
-                  style={[
-                    ui.typography.actionButtonText,
-                    { color: currentTheme.text },
-                  ]}
-                >
-                  View All
-                </Text>
-              </Pressable>
-            </View>
-
-            {overview.recentServices.length === 0 ? (
-              <Text
-                style={[
-                  ui.typography.subtitle,
-                  {
-                    color: currentTheme.text,
-                    textAlign: "center",
-                    opacity: 0.85,
-                  },
-                ]}
-              >
-                No service records logged yet.
-              </Text>
-            ) : (
-              <View style={{ gap: theme.spacing.small }}>
-                {overview.recentServices.slice(0, 3).map((record) => (
-                  <View
-                    key={record.service_id}
-                    style={{
-                      padding: theme.spacing.medium,
-                      borderRadius: theme.borderRadius.default,
-                      backgroundColor: currentTheme.navBackground,
-                      gap: 6,
-                    }}
-                  >
-                    <Text
-                      style={[
-                        ui.typography.headerTitle,
-                        { color: currentTheme.text, textAlign: "center" },
-                      ]}
+              ) : (
+                <View style={{ gap: theme.spacing.small }}>
+                  {overview.recentServices.slice(0, 3).map((record) => (
+                    <View
+                      key={record.service_id}
+                      style={{
+                        padding: theme.spacing.medium,
+                        borderRadius: theme.borderRadius.default,
+                        backgroundColor: currentTheme.navBackground,
+                        gap: 6,
+                      }}
                     >
-                      {record.service_mileage.toLocaleString()} km ·{" "}
-                      {record.completion_date}
-                    </Text>
+                      <Text
+                        style={[
+                          ui.typography.headerTitle,
+                          { color: currentTheme.text, textAlign: "center" },
+                        ]}
+                      >
+                        {record.service_mileage.toLocaleString()} km ·{" "}
+                        {record.completion_date}
+                      </Text>
 
-                    {record.service_notes ? (
                       <Text
                         style={[
                           ui.typography.subtitle,
                           { color: currentTheme.text, opacity: 0.85 },
                         ]}
                       >
-                        {record.service_notes}
+                        {(Array.isArray(record.task_ids) &&
+                        record.task_ids.length > 0
+                          ? record.task_ids
+                              .map(
+                                (taskId) =>
+                                  overview.tasks.find(
+                                    (task) => task.task_id === taskId,
+                                  )?.task_name ?? `Task #${taskId}`,
+                              )
+                              .join(", ")
+                          : "No tasks linked") +
+                          (record.service_notes
+                            ? ` · ${record.service_notes}`
+                            : "")}
                       </Text>
-                    ) : null}
 
-                    <View
-                      style={[
-                        ui.layout.vehicleActionsRow,
-                        { marginTop: 4, justifyContent: "center" },
-                      ]}
-                    >
-                      <Pressable
-                        disabled={deletingId === record.service_id}
-                        onPress={() =>
-                          handleDeleteServiceRecord(record.service_id)
-                        }
+                      <View
                         style={[
-                          ui.controls.actionButton,
-                          {
-                            backgroundColor: currentTheme.navBackground,
-                            borderWidth: 1,
-                            borderColor: currentTheme.glassyCardBorder,
-                          },
+                          ui.layout.vehicleActionsRow,
+                          { marginTop: 4, justifyContent: "center" },
                         ]}
-                        accessibilityRole="button"
-                        accessibilityLabel={`Delete service record ${record.service_id}`}
                       >
-                        <Text
+                        <Pressable
+                          disabled={deletingId === record.service_id}
+                          onPress={() =>
+                            handleDeleteServiceRecord(record.service_id)
+                          }
                           style={[
-                            ui.typography.actionButtonText,
-                            { color: theme.colours.error },
+                            ui.controls.actionButton,
+                            {
+                              backgroundColor: currentTheme.navBackground,
+                              borderWidth: 1,
+                              borderColor: currentTheme.glassyCardBorder,
+                            },
                           ]}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Delete service record ${record.service_id}`}
                         >
-                          {deletingId === record.service_id
-                            ? "Deleting..."
-                            : "Delete"}
-                        </Text>
-                      </Pressable>
-                      <Pressable
-                        onPress={() =>
-                          showPopup(
-                            "Service Record Details",
-                            "Detailed service view and attachments are coming soon.",
-                          )
-                        }
-                        style={[
-                          ui.controls.actionButton,
-                          { backgroundColor: currentTheme.btnBackground },
-                        ]}
-                        accessibilityRole="button"
-                        accessibilityLabel={`View details for service record ${record.service_id}`}
-                      >
-                        <Text
+                          <Text
+                            style={[
+                              ui.typography.actionButtonText,
+                              { color: theme.colours.error },
+                            ]}
+                          >
+                            {deletingId === record.service_id
+                              ? "Deleting..."
+                              : "Delete"}
+                          </Text>
+                        </Pressable>
+                        <Pressable
+                          onPress={() =>
+                            showPopup(
+                              "Service Record Details",
+                              "Detailed service view and attachments are coming soon.",
+                            )
+                          }
                           style={[
-                            ui.typography.actionButtonText,
-                            { color: currentTheme.text },
+                            ui.controls.actionButton,
+                            { backgroundColor: currentTheme.btnBackground },
                           ]}
+                          accessibilityRole="button"
+                          accessibilityLabel={`View details for service record ${record.service_id}`}
                         >
-                          Details
-                        </Text>
-                      </Pressable>
+                          <Text
+                            style={[
+                              ui.typography.actionButtonText,
+                              { color: currentTheme.text },
+                            ]}
+                          >
+                            Details
+                          </Text>
+                        </Pressable>
+                      </View>
                     </View>
-                  </View>
-                ))}
-              </View>
-            )}
-          </View>
-        )}
-      </View>
-    </ScrollView>
+                  ))}
+                </View>
+              )}
+            </View>
+          )}
+        </View>
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }

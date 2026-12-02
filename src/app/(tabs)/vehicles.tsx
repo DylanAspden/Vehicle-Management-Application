@@ -122,7 +122,6 @@ export default function VehiclesScreen() {
       contentContainerStyle={{
         flexGrow: 1,
         paddingTop: 80,
-        paddingBottom: 50,
         alignItems: "center",
       }}
       keyboardShouldPersistTaps="handled"

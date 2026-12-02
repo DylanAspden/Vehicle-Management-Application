@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import {
   Alert,
+  KeyboardAvoidingView,
   Platform,
   Pressable,
   ScrollView,
@@ -230,39 +231,26 @@ export default function LogServiceModal() {
     }
 
     setSubmitting(true);
-    let lastWarning: string | null = null;
-    let savedAttachment = false;
-
-    for (let i = 0; i < selectedTaskIds.length; i++) {
-      const res = await logCompletedServiceAsync(
-        {
-          vehicle_id: parsedVehicleId,
-          task_id: selectedTaskIds[i],
-          completion_date: parsedIsoDate,
-          service_mileage: Number(serviceMileage),
-          service_notes: serviceNotes,
-        },
-        i === 0 ? selectedAttachment : null,
-      );
-
-      if (!res.ok) {
-        setSubmitting(false);
-        Alert.alert("Could Not Log Service", res.error, [{ text: "OK" }]);
-        return;
-      }
-
-      if (res.data.attachmentWarning) {
-        lastWarning = res.data.attachmentWarning;
-      }
-      if (res.data.attachment) {
-        savedAttachment = true;
-      }
-    }
+    const res = await logCompletedServiceAsync(
+      {
+        vehicle_id: parsedVehicleId,
+        task_ids: selectedTaskIds,
+        completion_date: parsedIsoDate,
+        service_mileage: Number(serviceMileage),
+        service_notes: serviceNotes,
+      },
+      selectedAttachment,
+    );
     setSubmitting(false);
 
-    const detailMessage = lastWarning
-      ? lastWarning
-      : savedAttachment
+    if (!res.ok) {
+      Alert.alert("Could Not Log Service", res.error, [{ text: "OK" }]);
+      return;
+    }
+
+    const detailMessage = res.data.attachmentWarning
+      ? res.data.attachmentWarning
+      : res.data.attachment
         ? "Service and attachment saved."
         : "Service record saved.";
 
@@ -274,14 +262,12 @@ export default function LogServiceModal() {
   const hasTasks = tasks.length > 0;
 
   return (
-    <View
-      style={[
-        ui.layout.modalSheet,
-        { backgroundColor: currentTheme.glassyBackground },
-      ]}
-    >
+    <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
       <ScrollView
-        style={{ flex: 1 }}
+        style={[
+          ui.layout.modalSheet,
+          { backgroundColor: currentTheme.glassyBackground },
+        ]}
         contentContainerStyle={ui.layout.modalScrollContent}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={true}
@@ -576,6 +562,6 @@ export default function LogServiceModal() {
           </Text>
         </Pressable>
       </ScrollView>
-    </View>
+    </KeyboardAvoidingView>
   );
 }

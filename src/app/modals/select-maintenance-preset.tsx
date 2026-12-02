@@ -1,6 +1,7 @@
 import { useState } from "react";
 import {
   Alert,
+  KeyboardAvoidingView,
   Pressable,
   ScrollView,
   Text,
@@ -50,14 +51,12 @@ export default function SelectMaintenancePresetModal() {
   };
 
   return (
-    <View
-      style={[
-        ui.layout.modalSheet,
-        { backgroundColor: currentTheme.glassyBackground },
-      ]}
-    >
+    <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
       <ScrollView
-        style={{ flex: 1 }}
+        style={[
+          ui.layout.modalSheet,
+          { backgroundColor: currentTheme.glassyBackground },
+        ]}
         contentContainerStyle={ui.layout.modalScrollContent}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={true}
@@ -165,6 +164,6 @@ export default function SelectMaintenancePresetModal() {
           </Text>
         </Pressable>
       </ScrollView>
-    </View>
+    </KeyboardAvoidingView>
   );
 }

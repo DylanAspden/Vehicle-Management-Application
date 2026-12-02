@@ -114,7 +114,7 @@ export const ui = {
     },
     modalSheet: {
       padding: theme.spacing.medium + 4,
-      marginVertical: 60,
+      marginVertical: 20,
       marginTop: 130,
       width: "100%" as const,
       flexGrow: 1,

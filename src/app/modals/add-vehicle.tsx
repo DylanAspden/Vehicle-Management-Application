@@ -1,5 +1,6 @@
 import { useState } from "react";
 import {
+  KeyboardAvoidingView,
   Alert,
   Pressable,
   ScrollView,
@@ -74,16 +75,15 @@ export default function AddVehicleModal() {
   ];
 
   return (
-    <View
-      style={[
-        ui.layout.modalSheet,
-        { backgroundColor: currentTheme.glassyBackground },
-      ]}
-    >
+    <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
       <ScrollView
-        style={{ flex: 1 }}
+        style={[
+          ui.layout.modalSheet,
+          { backgroundColor: currentTheme.glassyBackground },
+        ]}
         contentContainerStyle={ui.layout.modalScrollContent}
         keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={true}
       >
         <Text
           style={[
@@ -170,6 +170,6 @@ export default function AddVehicleModal() {
           </Text>
         </Pressable>
       </ScrollView>
-    </View>
+    </KeyboardAvoidingView>
   );
 }

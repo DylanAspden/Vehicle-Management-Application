@@ -1,5 +1,12 @@
 import { VehicleProfile } from "@/models";
-import { getAllVehicleProfiles, initDatabase } from "@/database/SQLiteDAL";
+import {
+  getAllVehicleProfiles,
+  getMaintenanceTasksByVehicleId,
+  getServiceRecordsByVehicleId,
+  initDatabase,
+  upsertVehicleHealth,
+} from "@/database/SQLiteDAL";
+import { evaluateVehicleHealth } from "@/engine/PredictiveHealth";
 
 export type ControllerResult<T> =
   | { ok: true; data: T }
@@ -64,13 +71,35 @@ export function deselectVehicle(): void {
   setActiveVehicleId(null);
 }
 
-// Trigger algorithm/health recalculation for a vehicle when session or data changes
+// Recalculate predictive health for a vehicle and persist VehicleHealth via SQLiteDAL
 export async function refreshVehicleAnalyticsAsync(
   vehicleId: number,
 ): Promise<ControllerResult<void>> {
   if (!Number.isInteger(vehicleId) || vehicleId <= 0) {
     return { ok: false, error: "Invalid vehicle selected for health check." };
   }
-  // TODO: Call predictive maintenance / health calculation and persist VehicleHealth via DAL
-  return { ok: true, data: undefined };
+
+  try {
+    const vehicles = await getAllVehicleProfiles();
+    const vehicle = vehicles.find((v) => v.vehicle_id === vehicleId);
+
+    if (!vehicle) {
+      return { ok: false, error: "Vehicle profile could not be found." };
+    }
+
+    const [tasks, records] = await Promise.all([
+      getMaintenanceTasksByVehicleId(vehicleId),
+      getServiceRecordsByVehicleId(vehicleId),
+    ]);
+
+    const evaluation = evaluateVehicleHealth(vehicle, tasks, records);
+    await upsertVehicleHealth(evaluation.health);
+
+    return { ok: true, data: undefined };
+  } catch {
+    return {
+      ok: false,
+      error: "Could not recalculate vehicle health.",
+    };
+  }
 }

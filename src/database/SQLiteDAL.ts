@@ -68,17 +68,16 @@ async function createTables(db: SQLite.SQLiteDatabase): Promise<void> {
       );
     `);
 
-    // ServiceRecord table linked to VehicleProfile and MaintenanceTask
+    // ServiceRecord table linked to VehicleProfile (task_ids stored as JSON array string)
     await db.execAsync(`
       CREATE TABLE IF NOT EXISTS ServiceRecord (
         service_id INTEGER PRIMARY KEY AUTOINCREMENT,
         vehicle_id INTEGER NOT NULL,
-        task_id INTEGER NOT NULL,
+        task_ids TEXT NOT NULL DEFAULT '[]',
         completion_date TEXT NOT NULL,
         service_mileage INTEGER NOT NULL,
         service_notes TEXT NOT NULL DEFAULT '',
-        FOREIGN KEY (vehicle_id) REFERENCES VehicleProfile (vehicle_id) ON DELETE CASCADE,
-        FOREIGN KEY (task_id) REFERENCES MaintenanceTask (task_id) ON DELETE RESTRICT
+        FOREIGN KEY (vehicle_id) REFERENCES VehicleProfile (vehicle_id) ON DELETE CASCADE
       );
     `);
 
@@ -236,6 +235,41 @@ export async function insertMaintenanceTasksBatch(
   });
 }
 
+// Converts a raw SQLite ServiceRecord row into a typed ServiceRecord with task_ids as number[]
+function normalizeServiceRecord(row: {
+  service_id: number;
+  vehicle_id: number;
+  task_ids: string | number[];
+  completion_date: string;
+  service_mileage: number;
+  service_notes: string;
+}): ServiceRecord {
+  let parsedIds: number[] = [];
+  if (Array.isArray(row.task_ids)) {
+    parsedIds = row.task_ids
+      .map(Number)
+      .filter((n) => Number.isInteger(n) && n > 0);
+  } else if (typeof row.task_ids === "string" && row.task_ids.trim()) {
+    try {
+      const raw: unknown = JSON.parse(row.task_ids);
+      if (Array.isArray(raw)) {
+        parsedIds = raw.map(Number).filter((n) => Number.isInteger(n) && n > 0);
+      }
+    } catch {
+      parsedIds = [];
+    }
+  }
+
+  return {
+    service_id: row.service_id,
+    vehicle_id: row.vehicle_id,
+    task_ids: parsedIds,
+    completion_date: row.completion_date,
+    service_mileage: row.service_mileage,
+    service_notes: row.service_notes,
+  };
+}
+
 // ServiceRecord queries
 // Insert a new ServiceRecord and return it with its generated service_id
 export async function insertServiceRecord(
@@ -243,11 +277,11 @@ export async function insertServiceRecord(
 ): Promise<ServiceRecord> {
   const db = await initDatabase();
   const result = await db.runAsync(
-    `INSERT INTO ServiceRecord (vehicle_id, task_id, completion_date, service_mileage, service_notes)
+    `INSERT INTO ServiceRecord (vehicle_id, task_ids, completion_date, service_mileage, service_notes)
      VALUES (?, ?, ?, ?, ?);`,
     [
       record.vehicle_id,
-      record.task_id,
+      record.task_ids ? JSON.stringify(record.task_ids) : "[]",
       record.completion_date,
       record.service_mileage,
       record.service_notes,
@@ -265,13 +299,21 @@ export async function getServiceRecordsByVehicleId(
   vehicleId: number,
 ): Promise<ServiceRecord[]> {
   const db = await initDatabase();
-  return db.getAllAsync<ServiceRecord>(
-    `SELECT service_id, vehicle_id, task_id, completion_date, service_mileage, service_notes
+  const rows = await db.getAllAsync<{
+    service_id: number;
+    vehicle_id: number;
+    task_ids: string;
+    completion_date: string;
+    service_mileage: number;
+    service_notes: string;
+  }>(
+    `SELECT service_id, vehicle_id, task_ids, completion_date, service_mileage, service_notes
      FROM ServiceRecord
      WHERE vehicle_id = ?
      ORDER BY completion_date DESC, service_id DESC;`,
     [vehicleId],
   );
+  return rows.map(normalizeServiceRecord);
 }
 
 // Delete an Attachment row by document_id (used if file/manifest persistence fails mid-flow)
